@@ -210,7 +210,8 @@ public class BrowserControlLocalFileAccess_UnitTest {
 	@Test
 	public void fileBackedUploadIsRejectedBeforeTransport() throws Exception {
 		configureBrowser("http://127.0.0.1*", "[]");
-		BrowserControl.ResponseCodeHtmlUnitDriver driver = browser.new ResponseCodeHtmlUnitDriver();
+		browser.goToUrl(pageUrl("/upload"));
+		SeleniumBrowserRunner.ResponseCodeHtmlUnitDriver driver = ((SeleniumBrowserRunner) webRunner).new ResponseCodeHtmlUnitDriver();
 		try {
 			WebClient client = driver.getWebClient();
 			MockWebConnection connection = new MockWebConnection();
