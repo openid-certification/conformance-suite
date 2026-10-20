@@ -2,17 +2,23 @@ package net.openid.conformance.vci10issuer.condition.clientattestation;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.nimbusds.jose.jwk.Curve;
+import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
+import com.nimbusds.jwt.SignedJWT;
 import net.openid.conformance.condition.Condition;
 import net.openid.conformance.condition.ConditionError;
 import net.openid.conformance.logging.BsonEncoding;
 import net.openid.conformance.logging.TestInstanceEventLog;
 import net.openid.conformance.testmodule.Environment;
+import net.openid.conformance.util.TestKeysAndCerts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(MockitoExtension.class)
@@ -43,11 +49,16 @@ public class CreateClientAttestationJwt_UnitTest {
 	}
 
 	@Test
-	public void failsWhenAttesterJwksIsMissing() {
+	public void signsWithTheBuiltInWalletProviderCertificateWhenAttesterJwksIsMissing() throws Exception {
 		putClientAttestationConfig(new JsonObject());
+		env.putString("client", "client_instance_key_public",
+			new ECKeyGenerator(Curve.P_256).generate().toPublicJWK().toJSONString());
 
-		ConditionError e = assertThrows(ConditionError.class, () -> cond.execute(env));
-		assertTrue(e.getMessage().contains("'Client Attester Keys JWKS' field is missing"));
+		assertDoesNotThrow(() -> cond.execute(env));
+
+		SignedJWT attestation = SignedJWT.parse(env.getString("client", "client_attestation"));
+		assertEquals(TestKeysAndCerts.getWalletAttestationSigner().getJwk().getX509CertChain().get(0).toString(),
+			attestation.getHeader().getX509CertChain().get(0).toString());
 	}
 
 	@Test

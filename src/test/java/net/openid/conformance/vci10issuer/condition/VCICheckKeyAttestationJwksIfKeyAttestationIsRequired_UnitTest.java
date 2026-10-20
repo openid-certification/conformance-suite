@@ -7,6 +7,8 @@ import net.openid.conformance.condition.ConditionError;
 import net.openid.conformance.logging.BsonEncoding;
 import net.openid.conformance.logging.TestInstanceEventLog;
 import net.openid.conformance.testmodule.Environment;
+import net.openid.conformance.testmodule.OIDFJSON;
+import net.openid.conformance.util.TestKeysAndCerts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -76,11 +78,15 @@ public class VCICheckKeyAttestationJwksIfKeyAttestationIsRequired_UnitTest {
 	}
 
 	@Test
-	public void failsWhenJwksIsMissing() {
+	public void fallsBackToTheBuiltInWalletProviderCertificateWhenNoneIsConfigured() {
 		requireKeyAttestation();
 
-		ConditionError e = assertThrows(ConditionError.class, () -> cond.execute(env));
-		assertTrue(e.getMessage().contains("'Key Attestation JWKS' field is missing"));
+		assertDoesNotThrow(() -> cond.execute(env));
+
+		JsonObject jwks = env.getObject("vci_key_attestation_jwks");
+		assertEquals(1, jwks.getAsJsonArray("keys").size());
+		assertEquals(TestKeysAndCerts.getWalletAttestationSigner().getJwk().getX509CertChain().get(0).toString(),
+			OIDFJSON.getString(jwks.getAsJsonArray("keys").get(0).getAsJsonObject().get("x5c").getAsJsonArray().get(0)));
 	}
 
 	@Test
