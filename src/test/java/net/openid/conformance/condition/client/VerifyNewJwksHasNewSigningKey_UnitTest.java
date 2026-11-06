@@ -9,6 +9,8 @@ import net.openid.conformance.testmodule.Environment;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -311,6 +313,85 @@ public class VerifyNewJwksHasNewSigningKey_UnitTest {
 		cond.execute(env);
 	}
 
+
+	// A real ML-DSA parameter set, as an OP publishing post-quantum keys would use, and one that does
+	// not exist and so stays unusable whatever the JOSE library learns to support.
+	private static final String AKP_KEY_TEMPLATE = """
+		{
+		  "kty": "AKP",
+		  "alg": "%s",
+		  "kid": "ml-dsa-key",
+		  "use": "sig",
+		  "pub": "Z0FOY29uZm9ybWFuY2UtdGVzdC1wbGFjZWhvbGRlci1wdWJsaWMta2V5"
+		}""";
+
+	// RFC 7517 appendix A.1 and RFC 7515 appendix A.3 test vectors
+	private static final String EC_KEY_1 = """
+		{
+		  "crv": "P-256",
+		  "x": "MKBCTNIcKUSDii11ySs3526iDZ8AiTo7Tu6KPAqv7D4",
+		  "y": "4Etl6SRW2YiLUrN5vfvVHuhp7x8PxltmWWlbbM4IFyM",
+		  "kty": "EC",
+		  "kid": "ec-key-1",
+		  "use": "sig"
+		}""";
+
+	private static final String EC_KEY_2 = """
+		{
+		  "crv": "P-256",
+		  "x": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU",
+		  "y": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0",
+		  "kty": "EC",
+		  "kid": "ec-key-2",
+		  "use": "sig"
+		}""";
+
+	// RFC 7517 appendix A.1 RSA key with an alg that does not exist, and the same key under RS256
+	private static final String RSA_KEY_TEMPLATE = """
+		{
+		  "kty": "RSA",
+		  "alg": "%s",
+		  "kid": "%s",
+		  "use": "sig",
+		  "n": "0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4cbbfAAtVT86zwu1RK7aPFFxuhDR1L6tSoc_BJECPebWKRXjBZCiFV4n3oknjhMstn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_FDW2QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbISD08qNLyrdkt-bFTWhAI4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqbw0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw",
+		  "e": "AQAB"
+		}""";
+
+	@ParameterizedTest
+	@ValueSource(strings = {"ML-DSA-44", "ML-DSA-9999"})
+	public void testUnusableKeyNextToNewSigningKeyIsIgnored(String akpAlg) {
+		// RFC 7517 section 5: a key type the suite does not understand (here an ML-DSA key) is skipped,
+		// and the EC key that was added is still recognized as the new signing key
+		String akpKey = AKP_KEY_TEMPLATE.formatted(akpAlg);
+		env.putObject("original_jwks", JsonParser.parseString("{\"keys\": [" + akpKey + "," + EC_KEY_1 + "]}").getAsJsonObject());
+		env.putObject("new_jwks", JsonParser.parseString("{\"keys\": [" + akpKey + "," + EC_KEY_1 + "," + EC_KEY_2 + "]}").getAsJsonObject());
+
+		cond.execute(env);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"ML-DSA-44", "ML-DSA-9999"})
+	public void testUnusableKeyIsNotCountedAsNewSigningKey(String akpAlg) {
+		// an added key the suite cannot use is not evidence of rotation
+		String akpKey = AKP_KEY_TEMPLATE.formatted(akpAlg);
+		env.putObject("original_jwks", JsonParser.parseString("{\"keys\": [" + EC_KEY_1 + "]}").getAsJsonObject());
+		env.putObject("new_jwks", JsonParser.parseString("{\"keys\": [" + EC_KEY_1 + "," + akpKey + "]}").getAsJsonObject());
+
+		assertThrows(ConditionError.class, () -> cond.execute(env));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"unusable-rsa-key", "renamed-rsa-key"})
+	public void testOriginalUnusableKeyRepublishedAsUsableIsNotNew(String newKid) {
+		// the original key could not be used because of its alg; publishing the same key material
+		// under a usable alg, with the same or a different kid, is not a rotation
+		String original = RSA_KEY_TEMPLATE.formatted("RS9999", "unusable-rsa-key");
+		String republished = RSA_KEY_TEMPLATE.formatted("RS256", newKid);
+		env.putObject("original_jwks", JsonParser.parseString("{\"keys\": [" + original + "," + EC_KEY_1 + "]}").getAsJsonObject());
+		env.putObject("new_jwks", JsonParser.parseString("{\"keys\": [" + republished + "," + EC_KEY_1 + "]}").getAsJsonObject());
+
+		assertThrows(ConditionError.class, () -> cond.execute(env));
+	}
 
 	@Test
 	public void testInvalidKeys() {
