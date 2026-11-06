@@ -1,14 +1,18 @@
 package net.openid.conformance.condition.client;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.util.JSONObjectUtils;
 import net.openid.conformance.condition.ConditionError;
 import net.openid.conformance.testmodule.OIDFJSON;
+import net.openid.conformance.util.JWKUtil;
 
 import java.text.ParseException;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -36,8 +40,33 @@ public class VerifyNewJwksHasNewSigningKey extends AbstractCompareJwks {
 		}).collect(Collectors.toSet());
 	}
 
+	/**
+	 * Drops the keys the suite cannot use (unknown kty, unsupported curve, unrecognized alg): a
+	 * relying party ignores them (RFC 7517 section 5), so they neither count as the new signing key
+	 * nor fail the comparison. ValidateJwksSequence has already warned about them.
+	 */
+	private Set<JsonObject> withoutUnusableKeys(Set<JsonObject> keys, String label) {
+		Set<JsonObject> usable = new HashSet<>();
+		for (JsonObject key : keys) {
+			JsonObject singleKeySet = new JsonObject();
+			JsonArray keysArray = new JsonArray();
+			keysArray.add(key);
+			singleKeySet.add("keys", keysArray);
+			List<JWKUtil.JwkIssue> issues = JWKUtil.findUnusableKeys(singleKeySet);
+			if (issues.isEmpty()) {
+				usable.add(key);
+			} else {
+				log("Ignoring a key in the " + label + " JWKS that the suite cannot use",
+					args("key", key, "issues", JWKUtil.issuesToJson(issues)));
+			}
+		}
+		return usable;
+	}
+
 	@Override
-	protected void compareJwks(Set<JsonObject> originalSigningKeys, Set<JsonObject> latestSigningKeys) {
+	protected void compareJwks(Set<JsonObject> allOriginalSigningKeys, Set<JsonObject> allLatestSigningKeys) {
+		Set<JsonObject> originalSigningKeys = withoutUnusableKeys(allOriginalSigningKeys, "original");
+		Set<JsonObject> latestSigningKeys = withoutUnusableKeys(allLatestSigningKeys, "new");
 		Set<JsonObject> origSigningPubKeys = getPubKeysWithKeyId(originalSigningKeys);
 		Set<JsonObject> latestSigningPubKeys = getPubKeysWithKeyId(latestSigningKeys);
 		Set<JsonObject> keysOnlyInNew = new HashSet<>(latestSigningPubKeys);
@@ -51,13 +80,16 @@ public class VerifyNewJwksHasNewSigningKey extends AbstractCompareJwks {
 		keysOnlyInNew.forEach(newKeyToCheck -> {
 			String kid = OIDFJSON.getString(newKeyToCheck.getAsJsonPrimitive("kid"));
 
-			Set<JsonObject> keysWithMatchingKids = originalSigningKeys.stream()
-				.filter(mk -> OIDFJSON.getString(mk.getAsJsonPrimitive("kid")).equals(kid))
+			// the reuse checks look at every original key: a key the suite could not use must not
+			// come back under a usable alg and count as a new key
+			Set<JsonObject> keysWithMatchingKids = allOriginalSigningKeys.stream()
+				.filter(mk -> mk.get("kid") instanceof JsonPrimitive originalKid && originalKid.isString()
+					&& OIDFJSON.getString(originalKid).equals(kid))
 				.collect(Collectors.toSet());
 
 			if (keysWithMatchingKids.size() > 0) {
 				throw error("One of the new keys uses the same kid as one of the original keys",
-					args("original_signing_keys", originalSigningKeys,
+					args("original_signing_keys", allOriginalSigningKeys,
 						"latest_signing_keys", latestSigningKeys,
 						"bad_kid", kid));
 			}
@@ -72,13 +104,14 @@ public class VerifyNewJwksHasNewSigningKey extends AbstractCompareJwks {
 			}
 
 			String exponent = OIDFJSON.getString(newKeyToCheck.getAsJsonPrimitive(field));
-			Set<JsonObject> keysWithSameExponent = originalSigningKeys.stream()
-				.filter(mk -> mk.getAsJsonPrimitive(field) != null && OIDFJSON.getString(mk.getAsJsonPrimitive(field)).equals(exponent))
+			Set<JsonObject> keysWithSameExponent = allOriginalSigningKeys.stream()
+				.filter(mk -> mk.get(field) instanceof JsonPrimitive originalValue && originalValue.isString()
+					&& OIDFJSON.getString(originalValue).equals(exponent))
 				.collect(Collectors.toSet());
 
 			if (keysWithSameExponent.size() > 0) {
 				throw error("One of the new keys uses the same exponent as one of the original keys",
-					args("original_signing_keys", originalSigningKeys,
+					args("original_signing_keys", allOriginalSigningKeys,
 						"latest_signing_keys", latestSigningKeys,
 						"bad_"+field, exponent));
 			}
