@@ -1,8 +1,53 @@
 package net.openid.conformance.util;
 
+import org.springframework.web.util.UriUtils;
+
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
 
 public class OAuthUriUtil {
+
+	/**
+	 * Appends request parameters to an endpoint URL as its query. Every character of a name or value
+	 * outside the RFC 3986 unreserved set is percent-encoded, so a '+' is sent as "%2B" and a space as
+	 * "%20". An application/x-www-form-urlencoded decoder (RFC 6749 section 4.1.1 and appendix B) reads
+	 * a literal '+' as a space and a generic URI decoder does not, so the format's own '+' for a space is
+	 * not used: this is the only encoding both decoders read back identically. A query already present
+	 * on the endpoint URL is retained (RFC 6749 section 3.1), and the parameters go before any fragment.
+	 * A null value is sent as a bare name. The URL itself is not parsed: wallet endpoints such as
+	 * "openid4vp://" (OID4VP 1.0 section 13.1.2) are not valid java.net.URI values.
+	 */
+	public static String appendFormUrlEncodedQuery(String url, Map<String, String> parameters) {
+		int fragmentStart = url.indexOf('#');
+		String beforeFragment = fragmentStart == -1 ? url : url.substring(0, fragmentStart);
+		String fragment = fragmentStart == -1 ? "" : url.substring(fragmentStart);
+		StringBuilder sb = new StringBuilder(beforeFragment);
+		String separator = querySeparator(beforeFragment);
+		for (Map.Entry<String, String> entry : parameters.entrySet()) {
+			sb.append(separator);
+			separator = "&";
+			sb.append(formUrlEncode(entry.getKey()));
+			if (entry.getValue() != null) {
+				sb.append('=');
+				sb.append(formUrlEncode(entry.getValue()));
+			}
+		}
+		sb.append(fragment);
+		return sb.toString();
+	}
+
+	/** What joins a further parameter to a URL: nothing when it already ends in '?' or '&'. */
+	private static String querySeparator(String url) {
+		if (url.endsWith("?") || url.endsWith("&")) {
+			return "";
+		}
+		return url.indexOf('?') == -1 ? "?" : "&";
+	}
+
+	private static String formUrlEncode(String value) {
+		return UriUtils.encode(value, StandardCharsets.UTF_8);
+	}
 
 	/**
 	 * Builds well-known metadata URLs for specs using the RFC 8414-style path
