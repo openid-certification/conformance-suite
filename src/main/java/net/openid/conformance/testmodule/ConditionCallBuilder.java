@@ -15,6 +15,48 @@ import java.util.List;
  */
 public class ConditionCallBuilder implements TestExecutionUnit {
 
+	/**
+	 * A call that stops the test if the condition fails, logging the failure as FAILURE.
+	 */
+	public static ConditionCallBuilder stopOnFailure(Class<? extends Condition> conditionClass) {
+		return new ConditionCallBuilder(conditionClass);
+	}
+
+	/**
+	 * A call that stops the test if the condition fails, logging the failure as FAILURE.
+	 */
+	public static ConditionCallBuilder stopOnFailure(Condition condition) {
+		return new ConditionCallBuilder(condition);
+	}
+
+	/**
+	 * A call that logs a failing condition as FAILURE and lets the test continue.
+	 */
+	public static ConditionCallBuilder continueOnFailure(Class<? extends Condition> conditionClass) {
+		return new ConditionCallBuilder(conditionClass).dontStopOnFailure();
+	}
+
+	/**
+	 * A call that logs a failing condition as FAILURE and lets the test continue.
+	 */
+	public static ConditionCallBuilder continueOnFailure(Condition condition) {
+		return new ConditionCallBuilder(condition).dontStopOnFailure();
+	}
+
+	/**
+	 * A call that logs a failing condition as WARNING and lets the test continue.
+	 */
+	public static ConditionCallBuilder warnOnFailure(Class<? extends Condition> conditionClass) {
+		return continueOnFailure(conditionClass).onFail(ConditionResult.WARNING);
+	}
+
+	/**
+	 * A call that logs a failing condition as WARNING and lets the test continue.
+	 */
+	public static ConditionCallBuilder warnOnFailure(Condition condition) {
+		return continueOnFailure(condition).onFail(ConditionResult.WARNING);
+	}
+
 	private Class<? extends Condition> conditionClass = null;
 	private Condition condition = null;
 	private List<String> requirements = new ArrayList<>();
