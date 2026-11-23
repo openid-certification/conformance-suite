@@ -183,7 +183,7 @@ public class BrowserControlCancellation_UnitTest {
 			}
 		};
 
-		return new BrowserControl(config, "test-id", new TestInstanceEventLog("test-id", Map.of(), eventLog), executionManager, null);
+		return new BrowserControl(config, "test-id", new TestInstanceEventLog("test-id", Map.of(), eventLog), executionManager, null, new BrowserSettings(name -> null));
 	}
 
 	/**
