@@ -23,6 +23,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
 /**
@@ -98,6 +99,7 @@ public class BrowserControl implements DataUtils {
 	private List<BrowserApiRequest> browserApiRequests = new ArrayList<>();
 	private List<UriInputRequest> uriInputRequests = new ArrayList<>();
 	private Queue<BrowserRunner> runners = new ConcurrentLinkedQueue<>();
+	private final AtomicInteger visitCounter = new AtomicInteger();
 
 	private ImageService imageService;
 
@@ -227,7 +229,7 @@ public class BrowserControl implements DataUtils {
 					throw new TestFailureException(testId, "The 'browser' section in the test configuration matches the URL '"
 						+ url + "', but the scripted browser can only visit http or https URLs");
 				}
-				BrowserRunner wr = createRunner(new BrowserVisit(url, commands.getAsJsonArray("tasks"), placeholder, method, delaySeconds));
+				BrowserRunner wr = createRunner(new BrowserVisit(url, commands.getAsJsonArray("tasks"), placeholder, method, delaySeconds, visitCounter.incrementAndGet()));
 				// registered before it is submitted, so that the runner finds itself (and, in submission
 				// order, the runners that came before it) in the queue from the moment it starts
 				addRunner(wr);
