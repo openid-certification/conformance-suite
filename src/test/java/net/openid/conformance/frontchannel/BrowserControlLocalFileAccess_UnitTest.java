@@ -382,6 +382,6 @@ public class BrowserControlLocalFileAccess_UnitTest {
 			}
 		};
 
-		browser = new BrowserControl(config, "test-id", new TestInstanceEventLog("test-id", Map.of(), eventLog), executionManager, null);
+		browser = new BrowserControl(config, "test-id", new TestInstanceEventLog("test-id", Map.of(), eventLog), executionManager, null, new BrowserSettings(name -> null));
 	}
 }
