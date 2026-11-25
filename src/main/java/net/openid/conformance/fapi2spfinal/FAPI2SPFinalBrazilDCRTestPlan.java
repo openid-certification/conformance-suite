@@ -51,7 +51,6 @@ public class FAPI2SPFinalBrazilDCRTestPlan implements TestPlan {
 				List.of(new Variant(FAPI2FinalOPProfile.class, "openbanking_brazil"))
 			)
 		);
-
 	}
 
 	@Override
