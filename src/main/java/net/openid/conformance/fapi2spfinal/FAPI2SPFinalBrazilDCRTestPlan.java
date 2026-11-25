@@ -2,6 +2,7 @@ package net.openid.conformance.fapi2spfinal;
 
 import net.openid.conformance.plan.PublishTestPlan;
 import net.openid.conformance.plan.TestPlan;
+import net.openid.conformance.testmodule.TestModule;
 import net.openid.conformance.variant.FAPI2FinalOPProfile;
 import net.openid.conformance.variant.VariantSelection;
 
@@ -19,35 +20,39 @@ import java.util.List;
 )
 public class FAPI2SPFinalBrazilDCRTestPlan implements TestPlan {
 
+	/**
+	 * The FAPI2 DCR modules. The Chile DCR plan runs the same modules under openbanking_chile.
+	 */
+	public static final List<Class<? extends TestModule>> DCR_TEST_MODULES = List.of(
+		FAPI2SPFinalDCRHappyFlow.class,
+		FAPI2SPFinalDCRHappyFlowVariant.class,
+		FAPI2SPFinalBrazilDCRHappyFlowVariant2.class,
+		FAPI2SPFinalDCRClientDeletion.class,
+		FAPI2SPFinalDCRInvalidRegistrationAccessToken.class,
+		FAPI2SPFinalDCRInvalidSoftwareStatementSignature.class,
+		FAPI2SPFinalDCRNoSoftwareStatement.class,
+		FAPI2SPFinalDCRNoMTLS.class,
+		FAPI2SPFinalDCRBadMTLS.class,
+		FAPI2SPFinalDCRUpdateClientConfig.class,
+		FAPI2SPFinalDCRUpdateClientConfigBadJwksUri.class,
+		FAPI2SPFinalDCRUpdateClientConfigInvalidJwksByValue.class,
+		FAPI2SPFinalDCRUpdateClientConfigInvalidRedirectUri.class,
+		FAPI2SPFinalDCRNoRedirectUri.class,
+		FAPI2SPFinalDCRInvalidRedirectUri.class,
+		FAPI2SPFinalDCRInvalidJwksUri.class,
+		FAPI2SPFinalDCRInvalidJwksByValue.class
+	);
+
 	@Override
 	public List<ModuleListEntry> testModulesWithVariants() {
-
 		return List.of(
 			new ModuleListEntry(
-				List.of(
-					FAPI2SPFinalDCRHappyFlow.class,
-					FAPI2SPFinalDCRHappyFlowVariant.class,
-					FAPI2SPFinalBrazilDCRHappyFlowVariant2.class,
-					FAPI2SPFinalDCRClientDeletion.class,
-					FAPI2SPFinalDCRInvalidRegistrationAccessToken.class,
-					FAPI2SPFinalDCRInvalidSoftwareStatementSignature.class,
-					FAPI2SPFinalDCRNoSoftwareStatement.class,
-					FAPI2SPFinalDCRNoMTLS.class,
-					FAPI2SPFinalDCRBadMTLS.class,
-					FAPI2SPFinalDCRUpdateClientConfig.class,
-					FAPI2SPFinalDCRUpdateClientConfigBadJwksUri.class,
-					FAPI2SPFinalDCRUpdateClientConfigInvalidJwksByValue.class,
-					FAPI2SPFinalDCRUpdateClientConfigInvalidRedirectUri.class,
-					FAPI2SPFinalDCRNoRedirectUri.class,
-					FAPI2SPFinalDCRInvalidRedirectUri.class,
-					FAPI2SPFinalDCRInvalidJwksUri.class,
-					FAPI2SPFinalDCRInvalidJwksByValue.class
-				),
+				DCR_TEST_MODULES,
 				List.of(new Variant(FAPI2FinalOPProfile.class, "openbanking_brazil"))
 			)
 		);
-
 	}
+
 	@Override
 	public List<Variant> variantsNotApplicable() {
 		return FAPI2SPFinalTestPlan.FAPI2_VARIANTS_NOT_APPLICABLE;

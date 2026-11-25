@@ -1,7 +1,14 @@
 package net.openid.conformance.fapi2spfinal;
 
+import net.openid.conformance.condition.client.AddApplicationTypeWebToDynamicRegistrationRequest;
+import net.openid.conformance.condition.client.AddAuthorizationCodeGrantTypeToDynamicRegistrationRequest;
+import net.openid.conformance.condition.client.AddClientNameToDynamicRegistrationRequest;
+import net.openid.conformance.condition.client.AddContactsToDynamicRegistrationRequest;
 import net.openid.conformance.condition.client.AddFormBasedClientSecretToRequest;
+import net.openid.conformance.condition.client.AddRefreshTokenGrantTypeToDynamicRegistrationRequest;
+import net.openid.conformance.condition.client.AddScopeToDynamicRegistrationRequest;
 import net.openid.conformance.condition.client.CMFChileCallDirectorySoftwareStatementEndpointWithBearerToken;
+import net.openid.conformance.condition.client.ExtractClientMTLSCertificateSubjectDn;
 import net.openid.conformance.condition.client.ExtractDirectoryClientSecret;
 import net.openid.conformance.condition.client.ExtractDirectoryConfiguration;
 import net.openid.conformance.sequence.AbstractConditionSequence;
@@ -36,11 +43,18 @@ public class OpenBankingChileProfileBehavior extends FAPI2ProfileBehavior {
 		return SoftwareStatementRequestSteps::new;
 	}
 
+	@Override
+	public Supplier<? extends ConditionSequence> getDynamicRegistrationRequestSteps() {
+		return DynamicRegistrationRequestSteps::new;
+	}
+
 	public static class DirectoryConfigurationSteps extends AbstractConditionSequence {
 		@Override
 		public void evaluate() {
 			callAndStopOnFailure(ExtractDirectoryConfiguration.class);
 			callAndStopOnFailure(ExtractDirectoryClientSecret.class);
+			// Chile mandates tls_client_auth, so the registration request carries the subject of this certificate
+			callAndStopOnFailure(ExtractClientMTLSCertificateSubjectDn.class);
 		}
 	}
 
@@ -58,6 +72,22 @@ public class OpenBankingChileProfileBehavior extends FAPI2ProfileBehavior {
 		@Override
 		public void evaluate() {
 			callAndStopOnFailure(CMFChileCallDirectorySoftwareStatementEndpointWithBearerToken.class);
+		}
+	}
+
+	/**
+	 * CMF DCR section 6: grant_types limited to authorization_code and refresh_token, and scope,
+	 * application_type, client_name and contacts are mandatory.
+	 */
+	public static class DynamicRegistrationRequestSteps extends AbstractConditionSequence {
+		@Override
+		public void evaluate() {
+			callAndStopOnFailure(AddAuthorizationCodeGrantTypeToDynamicRegistrationRequest.class, "CMF-DCR-6");
+			callAndStopOnFailure(AddRefreshTokenGrantTypeToDynamicRegistrationRequest.class, "CMF-DCR-6");
+			callAndStopOnFailure(AddScopeToDynamicRegistrationRequest.class, "CMF-DCR-6");
+			callAndStopOnFailure(AddApplicationTypeWebToDynamicRegistrationRequest.class, "CMF-DCR-6");
+			callAndStopOnFailure(AddClientNameToDynamicRegistrationRequest.class, "CMF-DCR-6");
+			callAndStopOnFailure(AddContactsToDynamicRegistrationRequest.class, "CMF-DCR-6");
 		}
 	}
 }
