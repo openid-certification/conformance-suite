@@ -53,6 +53,7 @@ public class FAPI2SPFinalBrazilDCRTestPlan implements TestPlan {
 		);
 
 	}
+
 	@Override
 	public List<Variant> variantsNotApplicable() {
 		return FAPI2SPFinalTestPlan.FAPI2_VARIANTS_NOT_APPLICABLE;
