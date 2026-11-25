@@ -5,10 +5,13 @@ import net.openid.conformance.condition.Condition;
 import net.openid.conformance.condition.client.BuildRequestObjectByReferenceRedirectToAuthorizationEndpoint;
 import net.openid.conformance.condition.client.BuildRequestObjectByReferenceRedirectToAuthorizationEndpointReorderedParams;
 import net.openid.conformance.condition.Condition.ConditionResult;
+import net.openid.conformance.condition.client.AddAuthorizationCodeGrantTypeToDynamicRegistrationRequest;
+import net.openid.conformance.condition.client.AddClientCredentialsGrantTypeToDynamicRegistrationRequest;
 import net.openid.conformance.condition.client.AddFAPIAuthDateToResourceEndpointRequest;
 import net.openid.conformance.condition.client.AddFAPIInteractionIdToResourceEndpointRequest;
 import net.openid.conformance.condition.client.AddIpV4FapiCustomerIpAddressToResourceEndpointRequest;
 import net.openid.conformance.condition.client.AddIpV6FapiCustomerIpAddressToResourceEndpointRequest;
+import net.openid.conformance.condition.client.AddRefreshTokenGrantTypeToDynamicRegistrationRequest;
 import net.openid.conformance.condition.client.CheckDiscEndpointGrantTypesSupportedContainsAuthorizationCode;
 import net.openid.conformance.condition.client.CheckDiscEndpointTokenEndpointAuthMethodsSupportedContainsPrivateKeyOrTlsClient;
 import net.openid.conformance.condition.client.CheckDiscoveryEndpointReturnedJsonContentType;
@@ -143,6 +146,24 @@ public class FAPI2ProfileBehavior {
 	 */
 	public Supplier<? extends ConditionSequence> getSoftwareStatementRequestSteps() {
 		return null;
+	}
+
+	/**
+	 * Dynamic client registration: add the profile's grant_types, and any other metadata the profile
+	 * requires, to {@code dynamic_registration_request}. The module adds the authentication, jwks,
+	 * response type, redirect URI and software statement itself.
+	 */
+	public Supplier<? extends ConditionSequence> getDynamicRegistrationRequestSteps() {
+		return DynamicRegistrationRequestSteps::new;
+	}
+
+	public static class DynamicRegistrationRequestSteps extends AbstractConditionSequence {
+		@Override
+		public void evaluate() {
+			callAndStopOnFailure(AddAuthorizationCodeGrantTypeToDynamicRegistrationRequest.class);
+			callAndStopOnFailure(AddRefreshTokenGrantTypeToDynamicRegistrationRequest.class);
+			callAndStopOnFailure(AddClientCredentialsGrantTypeToDynamicRegistrationRequest.class);
+		}
 	}
 
 	/**
