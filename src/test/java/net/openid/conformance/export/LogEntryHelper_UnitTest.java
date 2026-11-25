@@ -52,9 +52,9 @@ public class LogEntryHelper_UnitTest {
 		assertThat(helper.getRequirementLink("CMF-DCR-1"))
 			.isEqualTo(spec + "Descripci%C3%B3n-general");
 		assertThat(helper.getRequirementLink("CMF-DCR-5-3"))
-			.isEqualTo(spec + "Validaci%C3%B3n-del-Software-Statement-Assertion-(SSA)");
+			.isEqualTo(spec + "v1.0.1-DynamicClientRegistration-Validaci%C3%B3ndelSoftwareStatementAssertion(SSA)");
 		assertThat(helper.getRequirementLink("CMF-DCR-6"))
-			.isEqualTo(spec + "Atributos-m%C3%ADnimos-del-registro-de-cliente");
+			.isEqualTo(spec + "v1.0.1-DynamicClientRegistration-Atributosm%C3%ADnimosdelregistrodecliente");
 	}
 
 	@Test

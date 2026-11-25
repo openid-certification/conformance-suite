@@ -157,6 +157,13 @@ public class LogEntryHelper {
 		specSectionLinks.put("BrazilOBDCR-9.3.2",
 			brazilDcr + "9.3.2.-Client-Maintenance---GET-%2Fregister---PUT-%2Fregister---DELETE-%2Fregister");
 
+		String cmfDcr = specLinks.get("CMF-DCR-");
+		specSectionLinks.put("CMF-DCR-1", cmfDcr + "Descripci%C3%B3n-general");
+		specSectionLinks.put("CMF-DCR-5",
+			cmfDcr + "v1.0.1-DynamicClientRegistration-Validaci%C3%B3ndelSoftwareStatementAssertion(SSA)");
+		specSectionLinks.put("CMF-DCR-6",
+			cmfDcr + "v1.0.1-DynamicClientRegistration-Atributosm%C3%ADnimosdelregistrodecliente");
+
 		String brazilCiba = specLinks.get("BrazilCIBA-");
 		specSectionLinks.put("BrazilCIBA-6.2.2", brazilCiba + "6.2.2.-CIBA-delivery-modes");
 		specSectionLinks.put("BrazilCIBA-6.2.3",
@@ -188,11 +195,6 @@ public class LogEntryHelper {
 			brazilFapi22 + "6.2.-Signing-algorithm-considerations");
 		specSectionLinks.put("BrazilOB22-6.3",
 			brazilFapi22 + "6.3.-Encryption-algorithm-considerations");
-
-		String cmfDcr = specLinks.get("CMF-DCR-");
-		specSectionLinks.put("CMF-DCR-1", cmfDcr + "Descripci%C3%B3n-general");
-		specSectionLinks.put("CMF-DCR-5", cmfDcr + "Validaci%C3%B3n-del-Software-Statement-Assertion-(SSA)");
-		specSectionLinks.put("CMF-DCR-6", cmfDcr + "Atributos-m%C3%ADnimos-del-registro-de-cliente");
 	}
 
 	/**
