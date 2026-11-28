@@ -81,13 +81,14 @@ object TestAppUtils {
 	/**
 	 * The [namespace -> element identifiers] the mock wallet's document of the given docType
 	 * carries, so a caller can choose a DCQL claim_sets option the document can satisfy.
+	 *
+	 * The store is provisioned afresh on every call: its credentials are only valid for a limited
+	 * time, and a store left behind by an earlier presentation may hold none that is valid now.
 	 */
 	@Synchronized
 	fun provisionedDataElements(docType: String): Map<String, Set<String>> {
 		return runBlocking {
-			if (documentStore == null) {
-				documentStoreInit(null)
-			}
+			documentStoreInit(null)
 			val issuerSigned = Cbor.decode(mdocCredential(docType).issuerProvidedData.toByteArray())
 			IssuerNamespaces.fromDataItem(issuerSigned["nameSpaces"]).data.mapValues { it.value.keys }
 		}
