@@ -2,7 +2,7 @@ package net.openid.conformance.fapi2spfinal;
 
 import net.openid.conformance.condition.Condition.ConditionResult;
 import net.openid.conformance.condition.as.dynregistration.CMFChileEnsureRegistrationRequestContainsMandatoryMetadata;
-import net.openid.conformance.condition.as.dynregistration.CMFChileEnsureRegistrationRequestGrantTypesIsAuthorizationCodeOnly;
+import net.openid.conformance.condition.as.dynregistration.CMFChileEnsureRegistrationRequestGrantTypesAreAllowed;
 import net.openid.conformance.condition.as.dynregistration.CMFChileFetchDirectorySSAJwks;
 import net.openid.conformance.condition.as.dynregistration.CMFChileValidateRegistrationRequestApplicationType;
 import net.openid.conformance.condition.as.dynregistration.EnsureDynamicRegistrationRequestContainsSoftwareStatement;
@@ -54,7 +54,7 @@ public class OpenBankingChileClientProfileBehavior extends FAPI2ClientProfileBeh
 			public void evaluate() {
 				callAndContinueOnFailure(CMFChileEnsureRegistrationRequestContainsMandatoryMetadata.class, ConditionResult.FAILURE, "CMF-DCR-6");
 				callAndContinueOnFailure(EnsureRegistrationRequestContainsAtLeastOneContact.class, ConditionResult.FAILURE, "CMF-DCR-6");
-				callAndContinueOnFailure(CMFChileEnsureRegistrationRequestGrantTypesIsAuthorizationCodeOnly.class, ConditionResult.FAILURE, "CMF-DCR-6");
+				callAndContinueOnFailure(CMFChileEnsureRegistrationRequestGrantTypesAreAllowed.class, ConditionResult.FAILURE, "CMF-DCR-6");
 				callAndContinueOnFailure(CMFChileValidateRegistrationRequestApplicationType.class, ConditionResult.FAILURE, "CMF-DCR-6");
 				call(exec().mapKey("client", "dynamic_registration_request"));
 				callAndContinueOnFailure(EnsureTokenEndPointAuthMethodIsTlsClientAuth.class, ConditionResult.FAILURE, "CMF-DCR-6", "CMF-DCR-7");

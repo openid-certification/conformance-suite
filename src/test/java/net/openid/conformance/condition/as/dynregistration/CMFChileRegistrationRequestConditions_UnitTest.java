@@ -94,24 +94,49 @@ public class CMFChileRegistrationRequestConditions_UnitTest {
 	public void testGrantTypes_authorizationCodeOnly() {
 		putRequest(VALID_REQUEST);
 
-		assertThatCode(() -> condition(new CMFChileEnsureRegistrationRequestGrantTypesIsAuthorizationCodeOnly()).execute(env))
+		assertThatCode(() -> condition(new CMFChileEnsureRegistrationRequestGrantTypesAreAllowed()).execute(env))
+			.doesNotThrowAnyException();
+	}
+
+	@Test
+	public void testGrantTypes_authorizationCodeAndRefreshToken() {
+		putValidRequestWith("grant_types", "[\"refresh_token\", \"authorization_code\"]");
+
+		assertThatCode(() -> condition(new CMFChileEnsureRegistrationRequestGrantTypesAreAllowed()).execute(env))
 			.doesNotThrowAnyException();
 	}
 
 	@Test
 	public void testGrantTypes_includesClientCredentials() {
-		putValidRequestWith("grant_types", "[\"authorization_code\", \"client_credentials\"]");
+		putValidRequestWith("grant_types", "[\"authorization_code\", \"refresh_token\", \"client_credentials\"]");
 
-		assertThatThrownBy(() -> condition(new CMFChileEnsureRegistrationRequestGrantTypesIsAuthorizationCodeOnly()).execute(env))
+		assertThatThrownBy(() -> condition(new CMFChileEnsureRegistrationRequestGrantTypesAreAllowed()).execute(env))
 			.isInstanceOf(ConditionError.class)
-			.hasMessageContaining("authorization_code");
+			.hasMessageContaining("may only contain");
+	}
+
+	@Test
+	public void testGrantTypes_refreshTokenWithoutAuthorizationCode() {
+		putValidRequestWith("grant_types", "[\"refresh_token\"]");
+
+		assertThatThrownBy(() -> condition(new CMFChileEnsureRegistrationRequestGrantTypesAreAllowed()).execute(env))
+			.isInstanceOf(ConditionError.class)
+			.hasMessageContaining("must contain 'authorization_code'");
+	}
+
+	@Test
+	public void testGrantTypes_nonStringElement() {
+		putValidRequestWith("grant_types", "[\"authorization_code\", 1]");
+
+		assertThatThrownBy(() -> condition(new CMFChileEnsureRegistrationRequestGrantTypesAreAllowed()).execute(env))
+			.isInstanceOf(ConditionError.class);
 	}
 
 	@Test
 	public void testGrantTypes_missingIsLeftToMandatoryCheck() {
 		putValidRequestWith("grant_types", null);
 
-		assertThatCode(() -> condition(new CMFChileEnsureRegistrationRequestGrantTypesIsAuthorizationCodeOnly()).execute(env))
+		assertThatCode(() -> condition(new CMFChileEnsureRegistrationRequestGrantTypesAreAllowed()).execute(env))
 			.doesNotThrowAnyException();
 	}
 
