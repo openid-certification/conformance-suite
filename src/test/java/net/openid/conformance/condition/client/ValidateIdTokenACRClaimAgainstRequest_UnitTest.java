@@ -10,6 +10,8 @@ import net.openid.conformance.testmodule.Environment;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -29,6 +31,29 @@ public class ValidateIdTokenACRClaimAgainstRequest_UnitTest {
 	public void setUp() throws Exception {
 		cond = new ValidateIdTokenACRClaimAgainstRequest();
 		cond.setProperties("UNIT-TEST", eventLog, Condition.ConditionResult.INFO);
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+		{"value":"B", "essential":true}  | {"acr":"B"} | true
+		{"value":"B", "essential":true}  | {"acr":"A"} | false
+		{"value":"B", "essential":true}  | {}          | false
+		{"value":"B", "essential":false} | {"acr":"A"} | true
+		{"values":["B"]}                 | {"acr":"A"} | true
+		{"value":"B"}                    | {}          | true
+		{"value":"B"}                    | {"acr":3}   | false
+		null                             | {"acr":"A"} | true
+		""")
+	public void individualAcrClaim(String acrRequest, String tokenClaims, boolean accepted) {
+		env.putObjectFromJsonString("authorization_endpoint_request", """
+			{"claims":{"id_token":{"acr":%s}}}""".formatted(acrRequest));
+		env.putObjectFromJsonString("id_token", "claims", tokenClaims);
+
+		if (accepted) {
+			cond.execute(env);
+		} else {
+			assertThrows(ConditionError.class, () -> cond.execute(env));
+		}
 	}
 
 	@Test
