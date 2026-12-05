@@ -59,6 +59,7 @@ public class OIDCCTestPlan implements TestPlan {
 					OIDCCUserInfoPostHeader.class,
 					OIDCCUserInfoRS256.class,
 					OIDCCEnsureRequestWithAcrValuesSucceeds.class,
+					OIDCCEssentialAcrOverridesRegisteredDefault.class,
 					OIDCCEnsureRequestWithUnknownParameterSucceeds.class,
 					OIDCCUiLocales.class,
 					OIDCCDisplayPage.class,

@@ -1,2 +1,8 @@
 [
+    {
+        "test-name": "oidcc-essential-acr-overrides-registered-default",
+        "variant": "*",
+        "configuration-filename": "*.gitlab-ci/local-provider-oidcc-conformance-config.json",
+        "comment": "The local sample provider advertises only the silver ACR."
+    }
 ]
