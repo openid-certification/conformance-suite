@@ -26,7 +26,9 @@ public enum FAPI2FinalOPProfile {
 	// OID4VCI base profile
 	VCI,
 	// OID4VCI + HAIP profile
-	VCI_HAIP;
+	VCI_HAIP,
+	// RECCo (UK Retail Energy Code Company) smart meter data sharing - RP (ATP) tests only
+	RECCO;
 
 	@Override
 	public String toString() {

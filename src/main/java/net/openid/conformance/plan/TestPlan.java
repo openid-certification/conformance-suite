@@ -24,6 +24,9 @@ public interface TestPlan {
 		String verifierTest = "Test a OpenID4VP Verifier";
 		String federationTest = "Test an OpenID Federation entity";
 		String authzenTest = "Test an AuthZEN PDP server";
+		// RECCo (UK smart meter data sharing); developed by Raidiam for contribution upstream
+		String reccoAtpTest = "Test a RECCo Accredited Third Party (ATP)";
+		String reccoEdhTest = "Test a RECCo Energy Data Holder (EDH)";
 	}
 
 	interface SpecFamilyNames {
@@ -39,6 +42,7 @@ public interface TestPlan {
 		String oidcc = "OpenID Connect Core";
 		String oidccLogout = "OpenID Connect Logout";
 		String oidccSessionManagement = "OpenID Connect Session Management";
+		String recco = "RECCo Smart Meter Data Sharing";
 		String ssf = "Shared Signals Framework";
 	}
 
@@ -53,6 +57,8 @@ public interface TestPlan {
 		String oid4vp1Final = "1.0 Final";
 		String oid4vpId2 = "ID2";
 		String oid4vpId3 = "ID3";
+		// RECCo
+		String reccoAlpha = "Alpha";
 	}
 
 	/**

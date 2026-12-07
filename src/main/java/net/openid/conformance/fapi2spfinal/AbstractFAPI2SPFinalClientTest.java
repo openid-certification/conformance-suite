@@ -259,7 +259,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 	values = {"enabled"},
 	whenParameter = FAPI2FinalOPProfile.class,
 	hasValues = {"consumerdataright_au", "openbanking_brazil", "connectid_au", "cbuae",
-		"ksa", "fapi_client_credentials_grant", "vci", "vci_haip"}
+		"ksa", "fapi_client_credentials_grant", "vci", "vci_haip", "recco"}
 )
 // Grant management is part of the Chile profile, so it is not something the tester can turn off there
 @VariantNotApplicableWhen(
@@ -267,6 +267,37 @@ import java.util.concurrent.atomic.AtomicBoolean;
 	values = {"disabled"},
 	whenParameter = FAPI2FinalOPProfile.class,
 	hasValues = {"openbanking_chile"}
+)
+// RECCo Security Profile: private_key_jwt, signed request objects at PAR, RAR, mTLS-bound tokens, no JARM
+@VariantNotApplicableWhen(
+	parameter = ClientAuthType.class,
+	values = {"mtls", "client_attestation"},
+	whenParameter = FAPI2FinalOPProfile.class,
+	hasValues = {"recco"}
+)
+@VariantNotApplicableWhen(
+	parameter = FAPI2AuthRequestMethod.class,
+	values = {"unsigned"},
+	whenParameter = FAPI2FinalOPProfile.class,
+	hasValues = {"recco"}
+)
+@VariantNotApplicableWhen(
+	parameter = FAPI2SenderConstrainMethod.class,
+	values = {"dpop"},
+	whenParameter = FAPI2FinalOPProfile.class,
+	hasValues = {"recco"}
+)
+@VariantNotApplicableWhen(
+	parameter = FAPIResponseMode.class,
+	values = {"jarm"},
+	whenParameter = FAPI2FinalOPProfile.class,
+	hasValues = {"recco"}
+)
+@VariantNotApplicableWhen(
+	parameter = AuthorizationRequestType.class,
+	values = {"simple"},
+	whenParameter = FAPI2FinalOPProfile.class,
+	hasValues = {"recco"}
 )
 @VariantConfigurationFields(parameter = ClientAuthType.class, value = "client_attestation", configurationFields = {
 	"client_attestation.issuer",
@@ -1195,6 +1226,7 @@ public abstract class AbstractFAPI2SPFinalClientTest extends AbstractTestModule 
 		} else {
 			call(sequence(validateClientAuthenticationSteps));
 		}
+		call(profileBehavior.additionalClientAuthenticationChecks());
 		call(exec().unmapKey("token_endpoint_request"));
 	}
 
@@ -1374,6 +1406,7 @@ public abstract class AbstractFAPI2SPFinalClientTest extends AbstractTestModule 
 		} else {
 			call(sequence(validateClientAuthenticationSteps));
 		}
+		call(profileBehavior.additionalClientAuthenticationChecks());
 
 		call(profileBehavior.validateTokenRequestInteractionId());
 
@@ -1496,6 +1529,8 @@ public abstract class AbstractFAPI2SPFinalClientTest extends AbstractTestModule 
 		validateRedirectUriForAuthorizationCodeGrantType();
 
 		call(sequence(CheckPkceCodeVerifier.class));
+
+		call(profileBehavior.validateAuthorizationCodeTokenRequest());
 
 		issueAccessToken();
 
@@ -1675,6 +1710,7 @@ public abstract class AbstractFAPI2SPFinalClientTest extends AbstractTestModule 
 	protected void validateRequestObjectForPAREndpointRequest() {
 		validateRequestObjectCommonChecks();
 		callAndStopOnFailure(EnsureRequestObjectContainsCodeChallengeWhenUsingPAR.class, "FAPI2-SP-FINAL-5.3.2.2-5");
+		call(profileBehavior.validateParRequestObject());
 	}
 
 	protected void issueIdToken(boolean isAuthorizationEndpoint) {
@@ -1964,6 +2000,11 @@ public abstract class AbstractFAPI2SPFinalClientTest extends AbstractTestModule 
 	@VariantSetup(parameter = FAPI2FinalOPProfile.class, value = "vci_haip")
 	public void setupVciHaip() {
 		initProfileBehavior(new VCIHaipClientProfileBehavior());
+	}
+
+	@VariantSetup(parameter = FAPI2FinalOPProfile.class, value = "recco")
+	public void setupRecco() {
+		initProfileBehavior(new RECCoClientProfileBehavior());
 	}
 
 	@VariantSetup(parameter = FAPIResponseMode.class, value = "plain_response")

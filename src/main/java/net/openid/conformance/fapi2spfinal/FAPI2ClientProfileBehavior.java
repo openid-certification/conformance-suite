@@ -326,6 +326,16 @@ public class FAPI2ClientProfileBehavior {
 		return null;
 	}
 
+	/**
+	 * Additional checks on the client authentication, run at the PAR and token endpoints
+	 * after the standard client authentication validation (with {@code client_assertion}
+	 * already extracted when private_key_jwt is used). RECCo checks the assertion's signing
+	 * alg and that its jti has not been seen before.
+	 */
+	public ConditionSequence additionalClientAuthenticationChecks() {
+		return null;
+	}
+
 	// --- Token endpoint hooks ---
 
 	/**
@@ -361,6 +371,15 @@ public class FAPI2ClientProfileBehavior {
 	 * to extract the requested scope from the request prior to grant processing.
 	 */
 	public ConditionSequence preClientCredentialsGrantSetup() {
+		return null;
+	}
+
+	/**
+	 * Profile-specific checks on an authorization_code grant token request, run after the
+	 * authorization code, redirect_uri and PKCE checks and before any token is issued.
+	 * RECCo validates the {@code resource} parameter.
+	 */
+	public ConditionSequence validateAuthorizationCodeTokenRequest() {
 		return null;
 	}
 
@@ -414,6 +433,14 @@ public class FAPI2ClientProfileBehavior {
 					ConditionResult.FAILURE, "FAPI2-MS-ID1-5.3.1-3");
 			}
 		};
+	}
+
+	/**
+	 * Profile-specific checks on a request object pushed to the PAR endpoint, run after the
+	 * common request object checks. RECCo checks the claims its profile requires.
+	 */
+	public ConditionSequence validateParRequestObject() {
+		return null;
 	}
 
 	/**

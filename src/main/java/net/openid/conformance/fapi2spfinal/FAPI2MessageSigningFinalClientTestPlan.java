@@ -246,6 +246,10 @@ public class FAPI2MessageSigningFinalClientTestPlan implements TestPlan {
 							MethodHandles.lookup().lookupClass().getSimpleName()));
 				}
 				return List.of("FAPI2MS RP CL-OF");
+			case "recco":
+				// the RECCo constraints (private_key_jwt, JAR, RAR, MTLS, no JARM) are enforced by
+				// @VariantNotApplicableWhen on AbstractFAPI2SPFinalClientTest
+				return List.of("FAPI2MS RP RECCo");
 			default:
 				throw new RuntimeException("Unknown profile %s for %s".formatted(
 					profile, MethodHandles.lookup().lookupClass().getSimpleName()));

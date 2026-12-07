@@ -210,6 +210,8 @@ import java.util.function.Supplier;
 	whenParameter = FAPI2FinalOPProfile.class, hasValues = { "consumerdataright_au" })
 @VariantNotApplicableWhen(parameter = AuthorizationRequestType.class, values = { "rar" },
 	whenParameter = FAPI2FinalOPProfile.class, hasValues = { "consumerdataright_au" })
+// RECCo is currently only supported for RP (client) tests
+@VariantNotApplicable(parameter = FAPI2FinalOPProfile.class, values = { "recco" })
 @VariantConfigurationFields(parameter = ClientAuthType.class, value = "mtls", configurationFields = {
 	"mtls.key",
 	"mtls.cert",

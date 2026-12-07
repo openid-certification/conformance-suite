@@ -64,6 +64,8 @@ public class FAPI2SPFinalClientTestPlan implements TestPlan {
 				throw new RuntimeException("Chile profile requires the usage of JAR, please use the message signing test plan.");
 			case "ksa":
 				throw new RuntimeException("KSA profile requires the usage of JAR, please use the message signing test plan.");
+			case "recco":
+				throw new RuntimeException("RECCo profile requires the usage of JAR, please use the RECCo ATP test plan.");
 			default:
 				throw new RuntimeException("Unknown profile %s for %s".formatted(
 					profile, MethodHandles.lookup().lookupClass().getSimpleName()));

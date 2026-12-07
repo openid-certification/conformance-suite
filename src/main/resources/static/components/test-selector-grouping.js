@@ -57,6 +57,8 @@ export const ENTITY_LABELS = Object.freeze({
   "Test a OpenID4VCI wallet": "OpenID4VCI Wallet",
   "Test a OpenID4VP wallet": "OpenID4VP Wallet",
   "Test a OpenID4VP Verifier": "OpenID4VP Verifier",
+  "Test a RECCo Accredited Third Party (ATP)": "RECCo Accredited Third Party (ATP)",
+  "Test a RECCo Energy Data Holder (EDH)": "RECCo Energy Data Holder (EDH)",
 });
 
 /**

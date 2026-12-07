@@ -32,7 +32,7 @@ import org.springframework.http.ResponseEntity;
 		"waitTimeoutSeconds"
 	}
 )
-@VariantNotApplicable(parameter = FAPI2FinalOPProfile.class, values = {"plain_fapi", "consumerdataright_au", "connectid_au", "fapi_client_credentials_grant" })
+@VariantNotApplicable(parameter = FAPI2FinalOPProfile.class, values = {"plain_fapi", "consumerdataright_au", "connectid_au", "fapi_client_credentials_grant", "recco" })
 public class FAPI2SPFinalClientRefreshTokenTest extends AbstractFAPI2SPFinalClientTest {
 	private int numberOfTimesRefreshTokenUsed = 0;
 
