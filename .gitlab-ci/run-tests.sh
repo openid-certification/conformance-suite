@@ -820,6 +820,7 @@ makeSsfTests() {
     SERVER_METADATA_STATIC="server_metadata=static"
     SERVER_METADATA_DISCOVERY="server_metadata=discovery"
     CLIENT_AUTH_CLIENT_SECRET_POST="client_auth_type=client_secret_post"
+    CLIENT_AUTH_MTLS="client_auth_type=mtls"
     SSF_METADATA="ssf_server_metadata=discovery"
     SSF_AUTH_MODE="ssf_auth_mode=static"
     SSF_AUTH_MODE_DYNAMIC="ssf_auth_mode=dynamic"
@@ -881,6 +882,12 @@ makeSsfTests() {
     # yields a certification profile name.
     TESTS="${TESTS} openid-ssf-receiver-caep-test-plan[$PUSH_DELIVERY][$SSF_AUTH_MODE_DYNAMIC][$CLIENT_AUTH_CLIENT_SECRET_POST]:openid-ssf-receiver-stream-caep-interop{openid-ssf-transmitter-caep-test-plan[$PUSH_DELIVERY][$STATIC_CLIENT][$SERVER_METADATA_DISCOVERY][$CLIENT_AUTH_CLIENT_SECRET_POST][$SSF_METADATA][$SSF_AUTH_MODE_DYNAMIC]:openid-ssf-transmitter-metadata,openid-ssf-transmitter-stream-caep-interop}${SUITE_DIR}/scripts/test-configs-ssf/ssf-transmitter-test-config-dynamic.json ${SUITE_DIR}/scripts/test-configs-ssf/ssf-receiver-test-config-dynamic.json"
     TESTS="${TESTS} openid-ssf-receiver-caep-test-plan[$POLL_DELIVERY][$SSF_AUTH_MODE_DYNAMIC][$CLIENT_AUTH_CLIENT_SECRET_POST]:openid-ssf-receiver-stream-caep-interop{openid-ssf-transmitter-caep-test-plan[$POLL_DELIVERY][$STATIC_CLIENT][$SERVER_METADATA_DISCOVERY][$CLIENT_AUTH_CLIENT_SECRET_POST][$SSF_METADATA][$SSF_AUTH_MODE_DYNAMIC]:openid-ssf-transmitter-metadata,openid-ssf-transmitter-stream-caep-interop}${SUITE_DIR}/scripts/test-configs-ssf/ssf-transmitter-test-config-dynamic.json ${SUITE_DIR}/scripts/test-configs-ssf/ssf-receiver-test-config-dynamic.json"
+
+    # Mutual-TLS client authentication (RFC 8705 2.1) at the emulated authorization server's
+    # token endpoint, which the receiver plan publishes on the suite's mTLS host: the
+    # transmitter plan presents the certificate from its 'mtls' configuration section, the
+    # receiver plan matches it against the configured tls_client_auth_subject_dn.
+    TESTS="${TESTS} openid-ssf-receiver-caep-test-plan[$PUSH_DELIVERY][$SSF_AUTH_MODE_DYNAMIC][$CLIENT_AUTH_MTLS]:openid-ssf-receiver-stream-caep-interop{openid-ssf-transmitter-caep-test-plan[$PUSH_DELIVERY][$STATIC_CLIENT][$SERVER_METADATA_DISCOVERY][$CLIENT_AUTH_MTLS][$SSF_METADATA][$SSF_AUTH_MODE_DYNAMIC]:openid-ssf-transmitter-metadata,openid-ssf-transmitter-stream-caep-interop}${SUITE_DIR}/scripts/test-configs-ssf/ssf-transmitter-test-config-mtls.json ${SUITE_DIR}/scripts/test-configs-ssf/ssf-receiver-test-config-mtls.json"
 
     # Unauthenticated push delivery, hosted by the verification receiver module (create, verify, delete)
     TESTS="${TESTS} openid-ssf-receiver-test-plan[$PUSH_DELIVERY][$CAEP_INTEROP_PROFILE][$SSF_AUTH_MODE]:openid-ssf-receiver-stream-verification{openid-ssf-transmitter-test-plan[$PUSH_DELIVERY][$CAEP_INTEROP_PROFILE][$STATIC_CLIENT][$SERVER_METADATA_STATIC][$CLIENT_AUTH_CLIENT_SECRET_POST][$SSF_METADATA][$SSF_AUTH_MODE]:openid-ssf-transmitter-stream-verification-error-push-no-auth}${SUITE_DIR}/scripts/test-configs-ssf/ssf-transmitter-test-config.json ${SUITE_DIR}/scripts/test-configs-ssf/ssf-receiver-test-config.json"

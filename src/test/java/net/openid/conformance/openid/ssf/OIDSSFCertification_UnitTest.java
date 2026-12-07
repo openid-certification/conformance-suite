@@ -33,6 +33,8 @@ public class OIDSSFCertification_UnitTest {
 			OIDSSFCertification.caepInteropTransmitterProfileName(selection("dynamic", "push", "client_secret_post")));
 		assertEquals(List.of("OIDSSF-1.0-FINAL+CAEPIOP-1.0-DRAFT01 Receiver poll client_credentials private_key_jwt"),
 			OIDSSFCertification.caepInteropReceiverProfileName(selection("dynamic", "poll", "private_key_jwt")));
+		assertEquals(List.of("OIDSSF-1.0-FINAL+CAEPIOP-1.0-DRAFT01 Receiver push client_credentials mtls"),
+			OIDSSFCertification.caepInteropReceiverProfileName(selection("dynamic", "push", "mtls")));
 	}
 
 	@Test

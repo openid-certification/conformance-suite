@@ -18,6 +18,7 @@ import net.openid.conformance.openid.ssf.conditions.OIDSSFFindingCondition;
 import net.openid.conformance.openid.ssf.conditions.OIDSSFGenerateServerJWKs;
 import net.openid.conformance.openid.ssf.conditions.OIDSSFLogSuccessCondition;
 import net.openid.conformance.openid.ssf.conditions.as.OIDSSFStoreIssuedAccessToken;
+import net.openid.conformance.openid.ssf.conditions.as.OIDSSFRegisterTlsClientAuthSubject;
 import net.openid.conformance.openid.ssf.conditions.as.OIDSSFStopOnFirstFailureSequence;
 import net.openid.conformance.openid.ssf.conditions.as.OIDSSFValidateRequestedScope;
 import net.openid.conformance.openid.ssf.conditions.events.OIDSSFEnsurePushDeliveryResponseBodyIsEmpty;
@@ -64,6 +65,7 @@ import net.openid.conformance.sequence.ConditionSequence;
 import net.openid.conformance.sequence.as.OIDCCValidateClientAuthenticationWithClientSecretBasic;
 import net.openid.conformance.sequence.as.OIDCCValidateClientAuthenticationWithClientSecretJWT;
 import net.openid.conformance.sequence.as.OIDCCValidateClientAuthenticationWithClientSecretPost;
+import net.openid.conformance.sequence.as.OIDCCValidateClientAuthenticationWithTlsClientAuth;
 import net.openid.conformance.sequence.as.ValidateClientAuthenticationWithPrivateKeyJWT;
 import net.openid.conformance.testmodule.OIDFJSON;
 import net.openid.conformance.testmodule.TestFailureException;
@@ -127,21 +129,34 @@ import static net.openid.conformance.openid.ssf.SsfConstants.DELIVERY_METHOD_PUS
 @VariantConfigurationFields(parameter = ClientAuthType.class, value = "private_key_jwt", configurationFields = {
 	"client.jwks",
 })
+@VariantConfigurationFields(parameter = ClientAuthType.class, value = "mtls", configurationFields = {
+	"client.tls_client_auth_subject_dn",
+	"client.tls_client_auth_san_dns",
+	"client.tls_client_auth_san_uri",
+	"client.tls_client_auth_san_ip",
+	"client.tls_client_auth_san_email",
+})
 // In static mode the hidden ClientAuthType dropdown is still auto-selected to satisfy
 // validation, so its per-value fields above would otherwise leak into the config form.
 @VariantHidesConfigurationFields(parameter = SsfAuthMode.class, value = "static", configurationFields = {
 	"client.client_secret",
 	"client.client_secret_jwt_alg",
 	"client.jwks",
+	"client.tls_client_auth_subject_dn",
+	"client.tls_client_auth_san_dns",
+	"client.tls_client_auth_san_uri",
+	"client.tls_client_auth_san_ip",
+	"client.tls_client_auth_san_email",
 })
 // In static mode the receiver presents a pre-shared token, so the OAuth client-auth
 // dimension does not apply — hide its dropdown from the schedule-test UI.
 @VariantNotApplicableWhen(parameter = ClientAuthType.class, values = "*",
 	whenParameter = SsfAuthMode.class, hasValues = "static")
-// mtls requires certificate-bound-token infrastructure (mTLS endpoint alias + client
-// certificate extraction); client_attestation and none are not applicable for SSF.
+// client_attestation and none are not applicable for SSF. mtls is mutual-TLS client
+// authentication at the token endpoint (RFC 8705 2.1, tls_client_auth); the issued access
+// token is a plain bearer token.
 @VariantNotApplicable(parameter = ClientAuthType.class, values = {
-	"none", "mtls", "client_attestation"
+	"none", "client_attestation"
 })
 public abstract class AbstractOIDSSFReceiverTestModule extends AbstractOIDSSFTestModule {
 
@@ -231,6 +246,11 @@ public abstract class AbstractOIDSSFReceiverTestModule extends AbstractOIDSSFTes
 	@VariantSetup(parameter = ClientAuthType.class, value = "private_key_jwt")
 	public void setupPrivateKeyJwt() {
 		validateClientAuthenticationSteps = ValidateClientAuthenticationWithPrivateKeyJWT.class;
+	}
+
+	@VariantSetup(parameter = ClientAuthType.class, value = "mtls")
+	public void setupMtls() {
+		validateClientAuthenticationSteps = OIDCCValidateClientAuthenticationWithTlsClientAuth.class;
 	}
 
 	@Override
@@ -344,6 +364,9 @@ public abstract class AbstractOIDSSFReceiverTestModule extends AbstractOIDSSFTes
 			client.add("jwks", clientJwks);
 		}
 		env.putObject("client", client);
+		if (isMtlsClientAuthentication()) {
+			callAndStopOnFailure(OIDSSFRegisterTlsClientAuthSubject.class, "RFC8705-2.1.2");
+		}
 
 		exposeEnvString("ssf_client_id", "client", "client_id");
 		exposeEnvString("ssf_client_secret", "client", "client_secret");
@@ -354,13 +377,13 @@ public abstract class AbstractOIDSSFReceiverTestModule extends AbstractOIDSSFTes
 		// audience against the issuer / token_endpoint.
 		JsonObject server = new JsonObject();
 		server.addProperty("issuer", issuer);
-		server.addProperty("token_endpoint", issuer + "/token");
+		server.addProperty("token_endpoint", resolveTokenEndpoint(issuer));
 		env.putObject("server", server);
 
 		// In-env store of issued access tokens for the dynamic-mode bearer-token check.
 		env.putObject("ssf", "issued_tokens", new JsonObject());
 
-		env.putString("ssf", "token_endpoint", issuer + "/token");
+		env.putString("ssf", "token_endpoint", resolveTokenEndpoint(issuer));
 		exposeEnvString("ssf_token_endpoint", "ssf", "token_endpoint");
 
 		// RFC 8414 metadata document URL the receiver can use to discover the AS.
@@ -376,7 +399,7 @@ public abstract class AbstractOIDSSFReceiverTestModule extends AbstractOIDSSFTes
 
 		JsonObject metadata = new JsonObject();
 		metadata.addProperty("issuer", issuer);
-		metadata.addProperty("token_endpoint", issuer + "/token");
+		metadata.addProperty("token_endpoint", resolveTokenEndpoint(issuer));
 		metadata.add("grant_types_supported", OIDFJSON.convertListToJsonArray(List.of("client_credentials")));
 		metadata.add("token_endpoint_auth_methods_supported",
 			OIDFJSON.convertListToJsonArray(List.of(mapClientAuthTypeToMetadataValue(getVariant(ClientAuthType.class)))));
@@ -384,6 +407,23 @@ public abstract class AbstractOIDSSFReceiverTestModule extends AbstractOIDSSFTes
 			OIDFJSON.convertListToJsonArray(List.of(SsfConstants.SCOPE_SSF_READ, SsfConstants.SCOPE_SSF_MANAGE)));
 		metadata.add("response_types_supported", new JsonArray());
 		return metadata;
+	}
+
+	/**
+	 * The token endpoint the emulated authorization server advertises. With mutual-TLS client
+	 * authentication this is the endpoint on the suite's mTLS host, published directly as
+	 * {@code token_endpoint} so that a receiver does not need to understand
+	 * {@code mtls_endpoint_aliases} (RFC 8705 5) to find it.
+	 */
+	protected String resolveTokenEndpoint(String issuer) {
+		if (isMtlsClientAuthentication()) {
+			return env.getString("base_mtls_url").replaceAll("/+$", "") + "/token";
+		}
+		return issuer + "/token";
+	}
+
+	protected boolean isMtlsClientAuthentication() {
+		return getVariant(SsfAuthMode.class) == SsfAuthMode.DYNAMIC && getVariant(ClientAuthType.class) == ClientAuthType.MTLS;
 	}
 
 	protected String mapClientAuthTypeToMetadataValue(ClientAuthType clientAuthType) {
@@ -518,6 +558,20 @@ public abstract class AbstractOIDSSFReceiverTestModule extends AbstractOIDSSFTes
 
 	@Override
 	public Object handleHttp(String path, HttpServletRequest req, HttpServletResponse res, HttpSession session, JsonObject requestParts) {
+		return handleIncomingRequest(path, req, res, session, requestParts, false);
+	}
+
+	/**
+	 * Requests arriving on the suite's mTLS host. The only endpoint the emulated transmitter
+	 * and authorization server publish there is the token endpoint under mutual-TLS client
+	 * authentication, see {@link #resolveTokenEndpoint(String)}.
+	 */
+	@Override
+	public Object handleHttpMtls(String path, HttpServletRequest req, HttpServletResponse res, HttpSession session, JsonObject requestParts) {
+		return handleIncomingRequest(path, req, res, session, requestParts, true);
+	}
+
+	protected Object handleIncomingRequest(String path, HttpServletRequest req, HttpServletResponse res, HttpSession session, JsonObject requestParts, boolean mtlsHost) {
 
 		if (isFinished()) {
 			// Requests after the test finished are answered without touching the test log or the
@@ -551,6 +605,8 @@ public abstract class AbstractOIDSSFReceiverTestModule extends AbstractOIDSSFTes
 		try {
 			if (isProbeMethod(req.getMethod())) {
 				response = answerProbeRequest(path, requestParts);
+			} else if (mtlsHost && !("token".equals(path) && isMtlsClientAuthentication())) {
+				response = reportUnexpectedHttpRequest(path, requestParts);
 			} else {
 				response = dispatchRequest(path, req, res, session, requestParts, requestId);
 			}
