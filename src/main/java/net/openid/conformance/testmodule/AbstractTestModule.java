@@ -23,6 +23,7 @@ import net.openid.conformance.sequence.AbstractConditionSequence;
 import net.openid.conformance.sequence.ConditionSequence;
 import net.openid.conformance.sequence.SkippedCondition;
 import net.openid.conformance.settings.ServerSettingsReader;
+import net.openid.conformance.testmodule.capability.CapabilityHost;
 import org.apache.commons.lang3.tuple.Pair;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,6 +37,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.Callable;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
@@ -1552,5 +1554,85 @@ public abstract class AbstractTestModule implements TestModule, DataUtils {
 	@Override
 	public void forceReleaseLock() {
 		clearLockIfHeld();
+	}
+
+	/**
+	 * The view of this module handed to capabilities mounted into it.
+	 */
+	protected CapabilityHost capabilityHost() {
+		return new CapabilityHost() {
+
+			@Override
+			public Environment env() {
+				return env;
+			}
+
+			@Override
+			public void call(ConditionCallBuilder call) {
+				AbstractTestModule.this.call(call);
+			}
+
+			@Override
+			public void call(Command command) {
+				AbstractTestModule.this.call(command);
+			}
+
+			@Override
+			public <T> T whileRunning(Supplier<T> work) {
+				setStatus(Status.RUNNING);
+				try {
+					return work.get();
+				} finally {
+					if (getStatus() == Status.RUNNING) {
+						setStatus(Status.WAITING);
+					}
+				}
+			}
+
+			@Override
+			@SuppressWarnings("FutureReturnValueIgnored")
+			public void runInBackground(Callable<?> work, long delay, TimeUnit unit) {
+				getTestExecutionManager().scheduleInBackground(() -> {
+					if (isTestOver()) {
+						return "done";
+					}
+					setStatus(Status.RUNNING);
+					try {
+						work.call();
+					} finally {
+						if (getStatus() == Status.RUNNING) {
+							setStatus(Status.WAITING);
+						}
+					}
+					return "done";
+				}, delay, unit);
+			}
+
+			@Override
+			public boolean isTestOver() {
+				Status status = getStatus();
+				return status == Status.FINISHED || status == Status.INTERRUPTED;
+			}
+
+			@Override
+			public void exposeEnvString(String key, String envObject, String path) {
+				AbstractTestModule.this.exposeEnvString(key, envObject, path);
+			}
+
+			@Override
+			public void log(String message, JsonObject details) {
+				eventLog.log(getName(), args("msg", message, "details", details));
+			}
+
+			@Override
+			public Object unexpectedRequest(String path, JsonObject requestParts) {
+				return unexpectedHttpRequest(path, requestParts);
+			}
+
+			@Override
+			public String testId() {
+				return getId();
+			}
+		};
 	}
 }
