@@ -59,7 +59,7 @@ public abstract class AbstractOIDSSFGenerateSET extends AbstractCondition {
 
 			JWSSigner signer = new RSASSASigner(rsaKey);
 
-			JWSHeader header = new JWSHeader.Builder(JWSAlgorithm.RS256)
+			JWSHeader header = new JWSHeader.Builder(getSigningAlgorithm(rsaKey))
 				.type(new JOSEObjectType("secevent+jwt"))
 				.keyID(rsaKey.getKeyID())
 				.build();
@@ -112,6 +112,18 @@ public abstract class AbstractOIDSSFGenerateSET extends AbstractCondition {
 		JWKSet jwkSet = JWKUtil.parseJWKSet(env.getObject("server_jwks").toString());
 		JWK jwk = jwkSet.getKeys().get(0);
 		return RSAKey.parse(jwk.toJSONString());
+	}
+
+	/**
+	 * The algorithm the SET is signed with: the one the signing key is restricted to by its
+	 * {@code alg}, otherwise RS256. A host whose key set fixes an algorithm (FAPI 2.0 server keys
+	 * carry PS256) thereby gets SETs signed with it.
+	 */
+	protected JWSAlgorithm getSigningAlgorithm(RSAKey signingKey) {
+		if (signingKey.getAlgorithm() != null) {
+			return JWSAlgorithm.parse(signingKey.getAlgorithm().getName());
+		}
+		return JWSAlgorithm.RS256;
 	}
 
 	protected String getIssuer(Environment env) {

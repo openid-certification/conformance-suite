@@ -27,7 +27,8 @@ public class RECCoATPTestPlan implements TestPlan {
 	// SPIKE: only ATP-1 so far. The applicable FAPI2 client tests from
 	// FAPI2MessageSigningFinalClientTestPlan.testModules are to be added once each is checked under the recco profile.
 	public static final List<Class<? extends TestModule>> testModules = List.of(
-		RECCoATPHappyPathTest.class
+		RECCoATPHappyPathTest.class,
+		RECCoATPGrantRevokedTest.class
 	);
 
 	@Override
