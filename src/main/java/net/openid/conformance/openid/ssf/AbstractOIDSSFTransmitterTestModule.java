@@ -23,9 +23,12 @@ import net.openid.conformance.condition.client.EnsureHttpStatusCodeIs204Or404;
 import net.openid.conformance.condition.client.ExtractAccessTokenFromTokenResponse;
 import net.openid.conformance.condition.client.ExtractExpiresInFromTokenEndpointResponse;
 import net.openid.conformance.condition.client.ExtractJWKSDirectFromClientConfiguration;
+import net.openid.conformance.condition.client.ExtractMTLSCertificatesFromConfiguration;
 import net.openid.conformance.condition.client.GetDynamicServerConfiguration;
 import net.openid.conformance.condition.client.GetStaticClientConfiguration;
 import net.openid.conformance.condition.client.GetStaticServerConfiguration;
+import net.openid.conformance.condition.client.ValidateMTLSCertificatesAsX509;
+import net.openid.conformance.condition.client.ValidateMTLSCertificatesHeader;
 import net.openid.conformance.openid.ssf.conditions.OIDSSFConfigurePushDeliveryMethod;
 import net.openid.conformance.openid.ssf.conditions.OIDSSFEnsureShortLivedToken;
 import net.openid.conformance.openid.ssf.conditions.OIDSSFExtractTransmitterAccessTokenFromConfig;
@@ -55,6 +58,7 @@ import net.openid.conformance.openid.ssf.variant.SsfDeliveryMode;
 import net.openid.conformance.openid.ssf.variant.SsfProfile;
 import net.openid.conformance.openid.ssf.variant.SsfServerMetadata;
 import net.openid.conformance.sequence.client.CreateJWTClientAuthenticationAssertionAndAddToTokenEndpointRequest;
+import net.openid.conformance.sequence.client.SupportMTLSEndpointAliases;
 import net.openid.conformance.testmodule.OIDFJSON;
 import net.openid.conformance.testmodule.TestFailureException;
 import net.openid.conformance.variant.ClientAuthType;
@@ -116,11 +120,19 @@ import java.util.concurrent.TimeUnit;
 @VariantConfigurationFields(parameter = ClientAuthType.class, value = "private_key_jwt", configurationFields = {
 	"client.jwks"
 })
+@VariantConfigurationFields(parameter = ClientAuthType.class, value = "mtls", configurationFields = {
+	"mtls.key",
+	"mtls.cert",
+	"mtls.ca",
+})
 @VariantHidesConfigurationFields(parameter = SsfAuthMode.class, value = "static", configurationFields = {
 	"client.client_id",
 	"client.client_secret",
 	"client.scope",
 	"server.token_endpoint",
+	"mtls.key",
+	"mtls.cert",
+	"mtls.ca",
 })
 // When the receiver presents a static access token, the OAuth client / server discovery
 // dimensions don't apply — hide their dropdowns from the schedule-test UI.
@@ -130,14 +142,14 @@ import java.util.concurrent.TimeUnit;
 	whenParameter = SsfAuthMode.class, hasValues = "static")
 @VariantNotApplicableWhen(parameter = ClientAuthType.class, values = "*",
 	whenParameter = SsfAuthMode.class, hasValues = "static")
-// client_secret_jwt and mtls client authentication are not implemented for the SSF
-// transmitter tests (mtls additionally needs certificate-bound-token infrastructure);
-// client_attestation is not applicable for SSF. none stays selectable so that a transmitter
+// client_secret_jwt client authentication is not implemented for the SSF transmitter tests;
+// client_attestation is not applicable for SSF. mtls is mutual-TLS client authentication at
+// the token endpoint (RFC 8705 2.1); the access token is used as a plain bearer token. none stays selectable so that a transmitter
 // whose token endpoint takes no client authentication can be tested; RFC 6749 4.4 reserves the
 // client credentials grant for confidential clients, so such a run yields no certification
 // profile name (see OIDSSFCertification).
 @VariantNotApplicable(parameter = ClientAuthType.class, values = {
-	"client_attestation", "client_secret_jwt", "mtls"
+	"client_attestation", "client_secret_jwt"
 })
 public class AbstractOIDSSFTransmitterTestModule extends AbstractOIDSSFTestModule {
 
@@ -262,6 +274,14 @@ public class AbstractOIDSSFTransmitterTestModule extends AbstractOIDSSFTestModul
 
 			onClientConfigurationObtained();
 
+			if (ClientAuthType.MTLS == getVariant(ClientAuthType.class)) {
+				callAndContinueOnFailure(ValidateMTLSCertificatesHeader.class, Condition.ConditionResult.WARNING);
+				callAndStopOnFailure(ExtractMTLSCertificatesFromConfiguration.class);
+				callAndStopOnFailure(ValidateMTLSCertificatesAsX509.class);
+				// a token endpoint listed in mtls_endpoint_aliases takes precedence (RFC 8705 5)
+				call(sequence(SupportMTLSEndpointAliases.class));
+			}
+
 			callAndStopOnFailure(CreateTokenEndpointRequestForClientCredentialsGrant.class);
 			callAndStopOnFailure(AddScopeToTokenEndpointRequest.class);
 
@@ -283,8 +303,9 @@ public class AbstractOIDSSFTransmitterTestModule extends AbstractOIDSSFTestModul
 					call(sequence(CreateJWTClientAuthenticationAssertionAndAddToTokenEndpointRequest.class));
 					break;
 				case MTLS:
-					// unreachable: excluded via @VariantNotApplicable
-					throw new UnsupportedOperationException("mtls client authentication is not supported for SSF transmitter tests");
+					// the client certificate loaded above is presented on the TLS connection;
+					// the request itself only carries the client_id added below (RFC 8705 2)
+					break;
 				case NONE:
 					// no client authentication: the token request carries only client_id; not certifiable
 				default:
