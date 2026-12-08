@@ -1,6 +1,7 @@
 package net.openid.conformance.ui;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -8,7 +9,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import net.openid.conformance.SwaggerConfig;
 import net.openid.conformance.export.LogEntryHelper;
-import net.openid.conformance.security.LoginProviders;
+import net.openid.conformance.security.idp.IdentityProviders;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,10 +23,10 @@ import java.util.Map;
 @RequestMapping(value = "/api/ui")
 class UIController {
 
-	private final LoginProviders loginProviders;
+	private final IdentityProviders identityProviders;
 
-	UIController(LoginProviders loginProviders) {
-		this.loginProviders = loginProviders;
+	UIController(IdentityProviders identityProviders) {
+		this.identityProviders = identityProviders;
 	}
 
 	/**
@@ -60,20 +61,34 @@ class UIController {
 	 * because it is read before anyone has signed in, so it carries each provider's
 	 * registration id and display name and nothing else.
 	 */
-	@GetMapping(value = "/login_providers", produces = MediaType.APPLICATION_JSON_VALUE)
-	@Operation(operationId = "getLoginProviders", summary = "Get the configured login providers",
-		description = "The login providers this server offers, in the order the login page shows them. 'id' is the registration id, so a login starts at /oauth2/authorization/{id}; 'name' is shown on the button.")
+	@GetMapping(value = "/identity_providers", produces = MediaType.APPLICATION_JSON_VALUE)
+	@Operation(operationId = "getIdentityProviders", summary = "Get the configured identity providers",
+		description = "The identity providers this server offers for login, in the order the login page shows them.")
 	@ApiResponses({
 		@ApiResponse(responseCode = "200", description = "Retrieved successfully",
-			content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(type = "array", description = "List of {id, name}")))
+			content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+				array = @ArraySchema(schema = @Schema(implementation = IdentityProviderEntry.class))))
 	})
-	public List<Map<String, String>> getLoginProviders() {
-		return loginProviderSummaries(loginProviders);
+	public List<IdentityProviderEntry> getIdentityProviders() {
+		return identityProviderEntries(identityProviders);
 	}
 
-	static List<Map<String, String>> loginProviderSummaries(LoginProviders loginProviders) {
-		return loginProviders.configured().stream()
-			.map(provider -> Map.of("id", provider.id(), "name", provider.displayName()))
+	/**
+	 * What the login page is told about an identity provider. It is served to
+	 * anonymous callers, so it holds nothing beyond what the login button needs.
+	 *
+	 * @param id   the registration id; a login starts at {@code /oauth2/authorization/<id>}
+	 * @param name shown on the login button
+	 */
+	@Schema(name = "IdentityProviderEntry", description = "An identity provider offered for login")
+	public record IdentityProviderEntry(
+		@Schema(description = "The registration id; a login starts at /oauth2/authorization/{id}") String id,
+		@Schema(description = "Shown on the login button") String name) {
+	}
+
+	static List<IdentityProviderEntry> identityProviderEntries(IdentityProviders identityProviders) {
+		return identityProviders.configured().stream()
+			.map(provider -> new IdentityProviderEntry(provider.getId(), provider.getDisplayName()))
 			.toList();
 	}
 }

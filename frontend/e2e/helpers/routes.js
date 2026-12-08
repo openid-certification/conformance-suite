@@ -12,7 +12,7 @@
 
 import { MOCK_USER } from "../fixtures/mock-users.js";
 import { MOCK_SERVER_INFO } from "../fixtures/mock-server.js";
-import { MOCK_LOGIN_PROVIDERS } from "../fixtures/mock-login-providers.js";
+import { MOCK_IDENTITY_PROVIDERS } from "../fixtures/mock-identity-providers.js";
 import { MOCK_TEST_STATUS } from "../fixtures/mock-test-data.js";
 import { MOCK_LOG_LIST } from "../fixtures/mock-log-list.js";
 import {
@@ -28,7 +28,7 @@ import {
  * - /api/server
  * - api/ui/spec_links and api/ui/spec_section_links (note: no leading slash —
  *   lib/spec-links.js uses relative URLs)
- * - /api/ui/login_providers, for login.html
+ * - /api/ui/identity_providers, for login.html
  *
  * Also stubs Google Fonts so the JetBrains Mono <link> on
  * log-detail/schedule-test/tokens/upload never stalls page.goto() on a real
@@ -100,11 +100,11 @@ export async function setupCommonRoutes(page, options = {}) {
     }),
   );
 
-  await page.route("**/api/ui/login_providers*", (route) =>
+  await page.route("**/api/ui/identity_providers*", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify(MOCK_LOGIN_PROVIDERS),
+      body: JSON.stringify(MOCK_IDENTITY_PROVIDERS),
     }),
   );
 

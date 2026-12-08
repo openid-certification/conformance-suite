@@ -1,15 +1,17 @@
 package net.openid.conformance.security;
 
+import net.openid.conformance.security.idp.IdentityProvider;
+import net.openid.conformance.security.idp.IdentityProviders;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
 
 import java.util.List;
 
-public class LoginProviders_UnitTest {
+public class IdentityProviders_UnitTest {
 
 	private static List<String> configuredIds(MockEnvironment environment) {
-		return new LoginProviders(environment).configured().stream().map(LoginProviders.Provider::id).toList();
+		return new IdentityProviders(environment).configured().stream().map(IdentityProvider::getId).toList();
 	}
 
 	@Test
@@ -60,8 +62,8 @@ public class LoginProviders_UnitTest {
 			.withProperty("oidc.gitlab.secret", "gitlab-secret")
 			.withProperty("oidc.gitlab.iss", "https://gitlab.example.com");
 
-		List<LoginProviders.Provider> providers = new LoginProviders(environment).configured();
-		Assertions.assertEquals("https://accounts.google.com", providers.get(0).issuer());
-		Assertions.assertEquals("https://gitlab.example.com", providers.get(1).issuer());
+		List<IdentityProvider> providers = new IdentityProviders(environment).configured();
+		Assertions.assertEquals("https://accounts.google.com", providers.get(0).getIssuer());
+		Assertions.assertEquals("https://gitlab.example.com", providers.get(1).getIssuer());
 	}
 }

@@ -1020,18 +1020,21 @@
         "security": [{ "bearerAuth": [] }, {}]
       }
     },
-    "/api/ui/login_providers": {
+    "/api/ui/identity_providers": {
       "get": {
         "tags": ["Server"],
-        "summary": "Get the configured login providers",
-        "description": "The login providers this server offers, in the order the login page shows them. 'id' is the registration id, so a login starts at /oauth2/authorization/{id}; 'name' is shown on the button.",
-        "operationId": "getLoginProviders",
+        "summary": "Get the configured identity providers",
+        "description": "The identity providers this server offers for login, in the order the login page shows them.",
+        "operationId": "getIdentityProviders",
         "responses": {
           "200": {
             "description": "Retrieved successfully",
             "content": {
               "application/json": {
-                "schema": { "type": "array", "description": "List of {id, name}" }
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/IdentityProviderEntry" }
+                }
               }
             }
           },
@@ -2199,6 +2202,17 @@
             "description": "Plan names, in the order they were favorited",
             "items": { "type": "string" }
           }
+        }
+      },
+      "IdentityProviderEntry": {
+        "type": "object",
+        "description": "An identity provider offered for login",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The registration id; a login starts at /oauth2/authorization/{id}"
+          },
+          "name": { "type": "string", "description": "Shown on the login button" }
         }
       },
       "TokenSummary": {

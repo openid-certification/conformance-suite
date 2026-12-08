@@ -16,6 +16,7 @@ import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.sun.net.httpserver.HttpServer;
+import net.openid.conformance.security.idp.IdentityProviders;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
@@ -73,8 +74,8 @@ public class LoginIdTokenSigningAlgorithm_UnitTest {
 	}
 
 	/** Google on the default, GitLab configured for ES256. */
-	private static LoginProviders providers() {
-		return new LoginProviders(new MockEnvironment()
+	private static IdentityProviders providers() {
+		return new IdentityProviders(new MockEnvironment()
 			.withProperty("oidc.google.clientid", "google-client")
 			.withProperty("oidc.google.secret", "google-secret")
 			.withProperty("oidc.gitlab.clientid", "gitlab-client")
@@ -155,12 +156,12 @@ public class LoginIdTokenSigningAlgorithm_UnitTest {
 
 	@Test
 	public void a_blank_setting_means_rs256() {
-		LoginProviders providers = new LoginProviders(new MockEnvironment()
+		IdentityProviders providers = new IdentityProviders(new MockEnvironment()
 			.withProperty("oidc.google.clientid", "google-client")
 			.withProperty("oidc.google.secret", "google-secret")
 			.withProperty("oidc.google.id-token-signed-response-alg", " "));
 
-		Assertions.assertEquals(SignatureAlgorithm.RS256, providers.configured().get(0).idTokenSigningAlgorithm());
+		Assertions.assertEquals(SignatureAlgorithm.RS256, providers.configured().get(0).getIdTokenSigningAlgorithm());
 	}
 
 	@Test
@@ -172,7 +173,7 @@ public class LoginIdTokenSigningAlgorithm_UnitTest {
 				.withProperty("oidc.google.id-token-signed-response-alg", alg);
 
 			IllegalStateException e = Assertions.assertThrows(IllegalStateException.class,
-				() -> new LoginProviders(environment), alg);
+				() -> new IdentityProviders(environment), alg);
 			Assertions.assertTrue(e.getMessage().contains("oidc.google.id-token-signed-response-alg"), e.getMessage());
 		}
 	}

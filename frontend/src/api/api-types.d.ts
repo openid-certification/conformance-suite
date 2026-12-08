@@ -410,7 +410,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/ui/login_providers": {
+  "/api/ui/identity_providers": {
     parameters: {
       query?: never;
       header?: never;
@@ -418,10 +418,10 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Get the configured login providers
-     * @description The login providers this server offers, in the order the login page shows them. 'id' is the registration id, so a login starts at /oauth2/authorization/{id}; 'name' is shown on the button.
+     * Get the configured identity providers
+     * @description The identity providers this server offers for login, in the order the login page shows them.
      */
-    get: operations["getLoginProviders"];
+    get: operations["getIdentityProviders"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1111,6 +1111,13 @@ export interface components {
     FavoritePlansResponse: {
       /** @description Plan names, in the order they were favorited */
       plans?: string[];
+    };
+    /** @description An identity provider offered for login */
+    IdentityProviderEntry: {
+      /** @description The registration id; a login starts at /oauth2/authorization/{id} */
+      id?: string;
+      /** @description Shown on the login button */
+      name?: string;
     };
     /** @description An existing API token; the token value itself is never returned after creation */
     TokenSummary: {
@@ -2683,7 +2690,7 @@ export interface operations {
       };
     };
   };
-  getLoginProviders: {
+  getIdentityProviders: {
     parameters: {
       query?: never;
       header?: never;
@@ -2698,7 +2705,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": unknown[];
+          "application/json": components["schemas"]["IdentityProviderEntry"][];
         };
       };
       /** @description Missing or invalid bearer token / login session; anonymous requests are accepted when public=true requests published data */

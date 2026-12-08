@@ -378,7 +378,7 @@ function joinWithOr(names) {
 
 /**
  * Login/register landing page. Offers a sign-in button for each login
- * provider the server has configured (from `/api/ui/login_providers`; Google
+ * provider the server has configured (from `/api/ui/identity_providers`; Google
  * and GitLab with their vendor marks) and rich-list links to the public logs
  * and plans listings.
  *
@@ -397,7 +397,7 @@ function joinWithOr(names) {
  * other styling comes from `oidf-tokens.css` plus the scoped
  * `.oidf-login-*` rules injected on first mount.
  *
- * Until `/api/ui/login_providers` answers no provider buttons render; if it
+ * Until `/api/ui/identity_providers` answers no provider buttons render; if it
  * fails, or lists no providers, the form explains that instead.
  *
  * @property {string} error - OAuth error message to display; empty hides the
@@ -454,9 +454,9 @@ class CtsLoginPage extends LitElement {
    */
   async _fetchProviders() {
     try {
-      const response = await fetch("/api/ui/login_providers?public=true");
+      const response = await fetch("/api/ui/identity_providers?public=true");
       if (!response.ok) {
-        throw new Error(`/api/ui/login_providers responded ${response.status}`);
+        throw new Error(`/api/ui/identity_providers responded ${response.status}`);
       }
       const providers = await response.json();
       this._providers = /** @type {LoginProvider[]} */ (

@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { setupFailFast, expectNoUnmockedCalls } from "./helpers/routes.js";
 import { MOCK_SERVER_INFO } from "./fixtures/mock-server.js";
-import { MOCK_LOGIN_PROVIDERS } from "./fixtures/mock-login-providers.js";
+import { MOCK_IDENTITY_PROVIDERS } from "./fixtures/mock-identity-providers.js";
 
 test.describe("login.html — Login page", () => {
   test.afterEach(async ({ page }) => {
@@ -23,15 +23,15 @@ test.describe("login.html — Login page", () => {
         body: JSON.stringify(MOCK_SERVER_INFO),
       }),
     );
-    await routeLoginProviders(page, MOCK_LOGIN_PROVIDERS);
+    await routeIdentityProviders(page, MOCK_IDENTITY_PROVIDERS);
   }
 
   /**
    * @param {import('@playwright/test').Page} page
    * @param {Array<{ id: string, name: string }>} providers
    */
-  async function routeLoginProviders(page, providers) {
-    await page.route("**/api/ui/login_providers*", (route) =>
+  async function routeIdentityProviders(page, providers) {
+    await page.route("**/api/ui/identity_providers*", (route) =>
       route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -62,7 +62,7 @@ test.describe("login.html — Login page", () => {
   test("only the login providers the server lists get a button", async ({ page }) => {
     await setupFailFast(page);
     await setupLoginRoutes(page);
-    await routeLoginProviders(page, [{ id: "gitlab", name: "GitLab" }]);
+    await routeIdentityProviders(page, [{ id: "gitlab", name: "GitLab" }]);
 
     await page.goto("/login.html");
 
@@ -75,7 +75,7 @@ test.describe("login.html — Login page", () => {
   test("a server with no login provider says so instead of showing buttons", async ({ page }) => {
     await setupFailFast(page);
     await setupLoginRoutes(page);
-    await routeLoginProviders(page, []);
+    await routeIdentityProviders(page, []);
 
     await page.goto("/login.html");
 

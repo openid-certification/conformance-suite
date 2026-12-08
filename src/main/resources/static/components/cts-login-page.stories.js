@@ -1,7 +1,7 @@
 import { html } from "lit";
 import { expect, within, waitFor } from "storybook/test";
 import { http, HttpResponse } from "msw";
-import { MOCK_LOGIN_PROVIDERS } from "@fixtures/mock-test-data.js";
+import { MOCK_IDENTITY_PROVIDERS } from "@fixtures/mock-test-data.js";
 import "./cts-login-page.js";
 import "./cts-link-button.js";
 import "./cts-alert.js";
@@ -16,7 +16,7 @@ export default {
     // The page asks the server which login providers are configured.
     msw: {
       handlers: [
-        http.get("/api/ui/login_providers", () => HttpResponse.json(MOCK_LOGIN_PROVIDERS)),
+        http.get("/api/ui/identity_providers", () => HttpResponse.json(MOCK_IDENTITY_PROVIDERS)),
       ],
     },
   },
@@ -278,7 +278,7 @@ export const OnlyGitLabConfigured = {
   parameters: {
     msw: {
       handlers: [
-        http.get("/api/ui/login_providers", () =>
+        http.get("/api/ui/identity_providers", () =>
           HttpResponse.json([{ id: "gitlab", name: "GitLab" }]),
         ),
       ],
@@ -305,7 +305,7 @@ export const NoProvidersConfigured = {
   render: () => html`<cts-login-page></cts-login-page>`,
   parameters: {
     msw: {
-      handlers: [http.get("/api/ui/login_providers", () => HttpResponse.json([]))],
+      handlers: [http.get("/api/ui/identity_providers", () => HttpResponse.json([]))],
     },
   },
 
@@ -332,7 +332,7 @@ export const ProvidersUnavailable = {
   parameters: {
     msw: {
       handlers: [
-        http.get("/api/ui/login_providers", () => new HttpResponse(null, { status: 500 })),
+        http.get("/api/ui/identity_providers", () => new HttpResponse(null, { status: 500 })),
       ],
     },
   },

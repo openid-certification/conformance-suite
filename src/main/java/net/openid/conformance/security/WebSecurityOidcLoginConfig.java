@@ -7,6 +7,8 @@ import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import net.openid.conformance.info.TestPlanService;
+import net.openid.conformance.security.idp.IdentityProvider;
+import net.openid.conformance.security.idp.IdentityProviders;
 import net.openid.conformance.sharing.AssetSharing;
 import net.openid.conformance.sharing.SharedAsset;
 import net.openid.conformance.sharing.privatelink.CustomOneTimeTokenService;
@@ -131,24 +133,24 @@ class WebSecurityOidcLoginConfig {
 	 * LazyClientRegistrationRepository.
 	 */
 	@Bean
-	public ClientRegistrationRepository clientRegistrationRepository(LoginProviders loginProviders) {
-		Map<String, Supplier<ClientRegistration>> registrations = loginProviders.configured().stream()
-			.collect(Collectors.toMap(LoginProviders.Provider::id, provider -> provider::toClientRegistration));
+	public ClientRegistrationRepository clientRegistrationRepository(IdentityProviders identityProviders) {
+		Map<String, Supplier<ClientRegistration>> registrations = identityProviders.configured().stream()
+			.collect(Collectors.toMap(IdentityProvider::getId, provider -> provider::toClientRegistration));
 		return new LazyClientRegistrationRepository(registrations, devmode);
 	}
 
 	/**
 	 * Verifies each login provider's ID tokens with the algorithm configured for it
-	 * (see LoginProviders). Spring's default answers RS256 for every registration.
+	 * (see IdentityProviders). Spring's default answers RS256 for every registration.
 	 */
 	@Bean
-	public JwtDecoderFactory<ClientRegistration> idTokenDecoderFactory(LoginProviders loginProviders) {
-		return idTokenDecoderFactoryFor(loginProviders);
+	public JwtDecoderFactory<ClientRegistration> idTokenDecoderFactory(IdentityProviders identityProviders) {
+		return idTokenDecoderFactoryFor(identityProviders);
 	}
 
-	static JwtDecoderFactory<ClientRegistration> idTokenDecoderFactoryFor(LoginProviders loginProviders) {
-		Map<String, SignatureAlgorithm> algorithms = loginProviders.configured().stream()
-			.collect(Collectors.toMap(LoginProviders.Provider::id, LoginProviders.Provider::idTokenSigningAlgorithm));
+	static JwtDecoderFactory<ClientRegistration> idTokenDecoderFactoryFor(IdentityProviders identityProviders) {
+		Map<String, SignatureAlgorithm> algorithms = identityProviders.configured().stream()
+			.collect(Collectors.toMap(IdentityProvider::getId, IdentityProvider::getIdTokenSigningAlgorithm));
 		OidcIdTokenDecoderFactory factory = new OidcIdTokenDecoderFactory();
 		factory.setJwsAlgorithmResolver(registration ->
 			algorithms.getOrDefault(registration.getRegistrationId(), SignatureAlgorithm.RS256));

@@ -2,6 +2,7 @@ package net.openid.conformance.security;
 
 import jakarta.servlet.http.HttpServletResponse;
 import net.openid.conformance.info.TestPlanService;
+import net.openid.conformance.security.idp.IdentityProviders;
 import net.openid.conformance.sharing.privatelink.PrivateLinkUserDetailsService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -209,7 +210,7 @@ public class OidcLogoutRedirect_UnitTest {
 
 	@Configuration
 	@EnableWebSecurity
-	@Import({WebSecurityOidcLoginConfig.class, LoginProviders.class})
+	@Import({WebSecurityOidcLoginConfig.class, IdentityProviders.class})
 	static class TestSecurityConfig {
 
 		@Bean
@@ -246,7 +247,7 @@ public class OidcLogoutRedirect_UnitTest {
 
 		@Bean
 		public ClientRegistrationRepository clientRegistrationRepository() {
-			// Overrides the config's LoginProviders-driven bean, whose
+			// Overrides the config's IdentityProviders-driven bean, whose
 			// registrations would need discovery documents. The "idp"
 			// registration is the provider logout is propagated to; looking up
 			// UNREACHABLE_REGISTRATION_ID fails the way the lazy repository does
