@@ -20,7 +20,7 @@ import net.openid.conformance.condition.client.EnsureContentTypeJson;
 import net.openid.conformance.condition.client.EnsureHttpStatusCodeIs400;
 import net.openid.conformance.condition.client.EnsureHttpStatusCodeIs400or401;
 import net.openid.conformance.condition.client.EnsureHttpStatusCodeIs401;
-import net.openid.conformance.condition.client.FapiBrazilVerifyRedirectUriContainedInSoftwareStatement;
+import net.openid.conformance.condition.client.VerifyRedirectUriContainedInSoftwareStatement;
 import net.openid.conformance.condition.client.GenerateFakeMTLSCertificate;
 import net.openid.conformance.condition.client.InvalidateSoftwareStatementSignature;
 import net.openid.conformance.testmodule.PublishTestModule;
@@ -46,7 +46,7 @@ public class FAPI2SPFinalBrazilDCRUpdateClientConfig extends AbstractFAPI2SPFina
 		originalRedirectUri = env.getString("redirect_uri");
 		callAndStopOnFailure(AddRedirectUriQuerySuffix.class, "RFC6749-3.1.2");
 		callAndStopOnFailure(CreateRedirectUri.class, "RFC6749-3.1.2");
-		callAndContinueOnFailure(FapiBrazilVerifyRedirectUriContainedInSoftwareStatement.class, Condition.ConditionResult.FAILURE);
+		callAndContinueOnFailure(VerifyRedirectUriContainedInSoftwareStatement.class, Condition.ConditionResult.FAILURE);
 		callAndStopOnFailure(AddRedirectUriToClientConfigurationRequest.class);
 
 		callAndStopOnFailure(CallClientConfigurationEndpoint.class);

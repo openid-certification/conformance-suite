@@ -9,7 +9,7 @@ import net.openid.conformance.condition.PostEnvironment;
 import net.openid.conformance.condition.PreEnvironment;
 import net.openid.conformance.testmodule.Environment;
 
-public class FapiBrazilVerifyRedirectUriContainedInSoftwareStatement extends AbstractCondition {
+public class VerifyRedirectUriContainedInSoftwareStatement extends AbstractCondition {
 
 	@Override
 	@PreEnvironment(required = "software_statement_assertion", strings = "redirect_uri")

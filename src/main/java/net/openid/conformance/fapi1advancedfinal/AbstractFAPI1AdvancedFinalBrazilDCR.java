@@ -42,7 +42,7 @@ import net.openid.conformance.condition.client.FAPIBrazilOpenBankingCheckDirecto
 import net.openid.conformance.condition.client.FAPIBrazilOpenBankingCheckDirectoryDiscoveryUrl;
 import net.openid.conformance.condition.client.FAPIBrazilOpenInsuranceCheckDirectoryApiBase;
 import net.openid.conformance.condition.client.FAPIBrazilOpenInsuranceCheckDirectoryDiscoveryUrl;
-import net.openid.conformance.condition.client.FapiBrazilVerifyRedirectUriContainedInSoftwareStatement;
+import net.openid.conformance.condition.client.VerifyRedirectUriContainedInSoftwareStatement;
 import net.openid.conformance.condition.client.GetDynamicServerConfiguration;
 import net.openid.conformance.condition.client.SetDirectorySoftwareScopeOnTokenEndpointRequest;
 import net.openid.conformance.condition.client.SetResponseTypeCodeIdTokenInDynamicRegistrationRequest;
@@ -185,7 +185,7 @@ public abstract class AbstractFAPI1AdvancedFinalBrazilDCR extends AbstractFAPI1A
 	}
 
 	protected void validateSsa() {
-		callAndContinueOnFailure(FapiBrazilVerifyRedirectUriContainedInSoftwareStatement.class, Condition.ConditionResult.FAILURE, "BrazilOBDCR-7.1-6");
+		callAndContinueOnFailure(VerifyRedirectUriContainedInSoftwareStatement.class, Condition.ConditionResult.FAILURE, "BrazilOBDCR-7.1-6");
 	}
 
 	protected void addSoftwareStatementToRegistrationRequest() {
