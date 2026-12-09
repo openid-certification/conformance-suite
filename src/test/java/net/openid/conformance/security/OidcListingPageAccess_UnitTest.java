@@ -1,10 +1,13 @@
 package net.openid.conformance.security;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletResponse;
 import net.openid.conformance.info.TestPlanService;
 import net.openid.conformance.sharing.privatelink.PrivateLinkUserDetailsService;
+import net.openid.conformance.testmodule.OIDFJSON;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -188,7 +191,7 @@ public class OidcListingPageAccess_UnitTest {
 		assertAnonymousIconProbeKeepsSavedPage("/apple-touch-icon-120x120-precomposed.png");
 	}
 
-	private void assertAnonymousNonBrowserRequestIs404(String path, String accept) throws Exception {
+	private void assertAnonymousNonBrowserRequestIs401(String path, String accept) throws Exception {
 		MockHttpServletRequest request = buildSecureGet(path, accept);
 		MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -196,21 +199,26 @@ public class OidcListingPageAccess_UnitTest {
 
 		String description = path + " with Accept " + accept;
 		Assertions.assertNull(response.getRedirectedUrl(), description + " must not enter the login flow");
-		Assertions.assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus(),
-			description + " is not a browser navigation, so it must get a 404 rather than a login redirect");
+		Assertions.assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus(),
+			description + " is not a browser navigation, so it must get a 401 rather than a login redirect");
+		Assertions.assertEquals("application/json;charset=UTF-8", response.getContentType(), description);
+		JsonObject body = JsonParser.parseString(response.getContentAsString()).getAsJsonObject();
+		Assertions.assertEquals("https://localhost.emobix.co.uk:8443/login.html", OIDFJSON.getString(body.get("login_url")),
+			description + " must be told where to log in");
+		Assertions.assertTrue(OIDFJSON.getString(body.get("message")).contains("https://localhost.emobix.co.uk:8443/.well-known/"),
+			description + " must be told where metadata is served");
 		Assertions.assertNull(new HttpSessionRequestCache().getRequest(request, response),
 			description + " must not create a saved request");
 	}
 
 	@Test
-	public void anonymous_non_browser_request_gets_404_instead_of_login_redirect() throws Exception {
-		// a wallet or script asking for an unknown path, or for a page, cannot log in: a redirect
-		// would only suggest the path exists but needs a session (issue #1817)
-		assertAnonymousNonBrowserRequestIs404("/nonexistent.html", "application/json");
-		assertAnonymousNonBrowserRequestIs404("/some/random/path", "*/*");
-		assertAnonymousNonBrowserRequestIs404("/plans.html.bak", null);
-		assertAnonymousNonBrowserRequestIs404("/plans.html", "application/json");
-		assertAnonymousNonBrowserRequestIs404("/api-document.html", "*/*");
+	public void anonymous_non_browser_request_gets_401_instead_of_login_redirect() throws Exception {
+		// a wallet or script cannot log in, so it gets the same 401 for an unknown path and for a page
+		assertAnonymousNonBrowserRequestIs401("/nonexistent.html", "application/json");
+		assertAnonymousNonBrowserRequestIs401("/some/random/path", "*/*");
+		assertAnonymousNonBrowserRequestIs401("/plans.html.bak", null);
+		assertAnonymousNonBrowserRequestIs401("/plans.html", "application/json");
+		assertAnonymousNonBrowserRequestIs401("/api-document.html", "*/*");
 	}
 
 	@Test
@@ -230,9 +238,9 @@ public class OidcListingPageAccess_UnitTest {
 		MockHttpServletResponse unknownResponse = new MockHttpServletResponse();
 		filterChainProxy.doFilter(unknownRequest, unknownResponse, new MockFilterChain());
 
-		Assertions.assertEquals(HttpServletResponse.SC_NOT_FOUND, unknownResponse.getStatus());
+		Assertions.assertEquals(HttpServletResponse.SC_UNAUTHORIZED, unknownResponse.getStatus());
 		assertSavedPageIsStillPlans(unknownRequest, unknownResponse,
-			"a request answered with 404 must not replace the page saved for post-login replay");
+			"a request answered with 401 must not replace the page saved for post-login replay");
 	}
 
 	@Test

@@ -147,16 +147,16 @@ class WebSecurityOidcLoginConfig {
 	/**
 	 * An anonymous browser navigation is sent to login and the page is replayed afterwards. Any
 	 * other client that reaches the entry point, such as a wallet fetching metadata from a wrong
-	 * path, a script or curl, gets a 404 rendered by the normal error page: it cannot complete a
-	 * login, and a redirect would suggest the path exists but needs a session. The client is told
-	 * apart by its Accept header, as Spring Security's default exception handling does
+	 * path, a script or curl, cannot complete a login and gets the 401 of
+	 * {@link LoginRequiredEntryPoint}, whether or not anything is served at the path. The client
+	 * is told apart by its Accept header, as Spring Security's default exception handling does
 	 * ({@link #browserNavigation()}).
 	 */
 	@Bean
 	public AuthenticationEntryPoint authenticationEntryPoint() {
 		return DelegatingAuthenticationEntryPoint.builder()
 			.addEntryPointFor(new LoginUrlAuthenticationEntryPoint(baseURL + "/login.html"), browserNavigation())
-			.defaultEntryPoint((request, response, exception) -> response.sendError(HttpServletResponse.SC_NOT_FOUND))
+			.defaultEntryPoint(new LoginRequiredEntryPoint(baseURL))
 			.build();
 	}
 
@@ -396,7 +396,7 @@ class WebSecurityOidcLoginConfig {
 			exceptions.authenticationEntryPoint(authenticationEntryPoint());
 		});
 
-		// Only a browser navigation is worth replaying after login; a request answered with 404
+		// Only a browser navigation is worth replaying after login; a request answered with 401
 		// must not overwrite the page the user was heading for.
 		HttpSessionRequestCache requestCache = new HttpSessionRequestCache();
 		requestCache.setRequestMatcher(browserNavigation());

@@ -18,8 +18,9 @@ import java.util.Set;
  * Answers requests for a well-known name used as the first path segment (for example
  * {@code /oauth-authorization-server/test/a/alias} rather than
  * {@code /.well-known/oauth-authorization-server/test/a/alias}). Outside the permitted paths
- * the security chain redirects anonymous requests to the login page, which an implementer
- * reads as the metadata endpoint needing a login. This 404 says where the metadata is.
+ * the security chain sends an anonymous browser to the login page and answers any other
+ * client with a 401, either of which an implementer reads as the metadata endpoint needing a
+ * login. This 404 says where the metadata is.
  *
  * <p>The suite serves two layouts. OAuth authorization server metadata, credential issuer
  * metadata and SSF configuration follow RFC 8414 section 3.1: {@code /.well-known/<name>} is

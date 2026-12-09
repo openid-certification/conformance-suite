@@ -73,7 +73,7 @@ TINY_PNG_DATA_URI = ("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYA
 UNKNOWN_TEST_ID = "doesNotExist0"
 
 # What a browser sends when the user navigates to a page. The OIDC chain only redirects such a
-# request to login; a client that sends */* or no Accept header cannot log in and gets a 404.
+# request to login; a client that sends */* or no Accept header cannot log in and gets a 401.
 BROWSER_ACCEPT = {"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}
 
 
@@ -800,7 +800,7 @@ def run_tests():
     # HTML pages are served by the non-API filter chain which has no BearerTokenAuthenticationFilter.
     # The Bearer JWT therefore cannot reach log-detail.html / plan-detail.html — those require a
     # /login/ott-established session. Expect redirect to login or 401/403. The request asks for
-    # HTML as a browser would, so the chain's answer is the redirect rather than the 404 it gives
+    # HTML as a browser would, so the chain's answer is the redirect rather than the 401 it gives
     # a client that cannot log in.
     plan_bearer_no_redirect = httpx.Client(
         verify=verify_ssl, timeout=20, follow_redirects=False,
@@ -1855,9 +1855,9 @@ def run_tests():
                  f"HTTP {resp.status_code} {resp.headers.get('location', '')} {resp.text[:200]}")
 
     # only a browser navigation (Accept: text/html) is redirected to login; a wallet or script that
-    # cannot log in gets a 404, whether or not a page exists at the path
+    # cannot log in gets a 401, whether or not a page exists at the path
     resp = unauthenticated_get(base_url, "no-such-page.html", verify_ssl, headers={"Accept": "application/json"})
-    runner.check_status("Metadata: anonymous non-browser request for an unknown path is a 404, not a login redirect", resp, 404)
+    runner.check_status("Metadata: anonymous non-browser request for an unknown path is a 401, not a login redirect", resp, 401)
     resp = unauthenticated_get(base_url, "no-such-page.html", verify_ssl, headers=BROWSER_ACCEPT)
     runner.check("Metadata: anonymous browser navigation to an unknown path is sent to login",
                  resp.status_code == 302 and "login" in resp.headers.get("Location", ""),
@@ -1868,7 +1868,7 @@ def run_tests():
     # ===================================================================
     # Every page behind login, including the Swagger UI that springdoc serves from its own jar
     # rather than from the static directory: a browser navigation is sent to login and a client
-    # that cannot log in gets a 404. Only the login page and the home page answer anonymously.
+    # that cannot log in gets a 401. Only the login page and the home page answer anonymously.
     print("\n--- 4g2. Anonymous access to every served page ---")
 
     for page in ("plans.html", "logs.html", "plan-detail.html", "log-detail.html", "schedule-test.html",
@@ -1879,11 +1879,15 @@ def run_tests():
                      resp.status_code == 302 and resp.headers.get("Location", "") == f"{base_url}login.html",
                      f"HTTP {resp.status_code}, Location: {resp.headers.get('Location', 'none')}")
         resp = unauthenticated_get(base_url, page, verify_ssl, headers={"Accept": "*/*"})
-        runner.check_status(f"Pages: anonymous non-browser request for {page} is a 404, not a login redirect",
-                            resp, 404)
-        # the normal error page answers, not a bare status line
-        runner.check(f"Pages: the 404 for {page} is rendered by the error page",
-                     resp.headers.get("content-type", "").startswith("text/html") and "404" in resp.text,
+        runner.check_status(f"Pages: anonymous non-browser request for {page} is a 401, not a login redirect",
+                            resp, 401)
+        # the JSON body names the login page, it is not a bare status line
+        try:
+            body = resp.json()
+        except ValueError:
+            body = {}
+        runner.check(f"Pages: the 401 for {page} names the login page",
+                     body.get("login_url") == f"{base_url}login.html",
                      f"HTTP {resp.status_code} {resp.headers.get('content-type', '')} {resp.text[:200]}")
 
     resp = unauthenticated_get(base_url, "login.html", verify_ssl, headers=BROWSER_ACCEPT)
