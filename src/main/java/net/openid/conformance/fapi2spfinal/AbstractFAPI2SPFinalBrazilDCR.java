@@ -27,6 +27,8 @@ import net.openid.conformance.condition.client.CopyOrgJwksFromDynamicRegistratio
 import net.openid.conformance.condition.client.CopyScopeFromDynamicRegistrationTemplateToClientConfiguration;
 import net.openid.conformance.condition.client.CreateEmptyDynamicRegistrationRequest;
 import net.openid.conformance.condition.client.CreateTokenEndpointRequestForClientCredentialsGrant;
+import net.openid.conformance.condition.client.EnsureScopeInClientConfigurationContainsOpenId;
+import net.openid.conformance.condition.client.EnsureScopeInClientConfigurationDoesNotContainOpenId;
 import net.openid.conformance.condition.client.ExtractAccessTokenFromTokenResponse;
 import net.openid.conformance.condition.client.ExtractClientNameFromStoredConfig;
 import net.openid.conformance.condition.client.ExtractJWKSDirectFromClientConfiguration;
@@ -153,6 +155,14 @@ public abstract class AbstractFAPI2SPFinalBrazilDCR extends AbstractFAPI2SPFinal
 			clientAuth = "tls_client_auth";
 		}
 		env.putString("client_auth_type", clientAuth);
+
+		// the scope in the test configuration is what gets registered and requested, and the id_token
+		// checks on the token response follow the 'openid' variant, so the two must agree
+		if (isOpenId) {
+			callAndStopOnFailure(EnsureScopeInClientConfigurationContainsOpenId.class, "OIDCC-3.1.2.1");
+		} else {
+			callAndStopOnFailure(EnsureScopeInClientConfigurationDoesNotContainOpenId.class, "OIDCC-3.1.2.1");
+		}
 
 		callAndContinueOnFailure(ValidateMTLSCertificatesHeader.class, Condition.ConditionResult.WARNING);
 		callAndContinueOnFailure(ExtractMTLSCertificatesFromConfiguration.class, Condition.ConditionResult.FAILURE);
