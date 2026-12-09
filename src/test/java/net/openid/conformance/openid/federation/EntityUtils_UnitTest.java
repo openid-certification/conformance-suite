@@ -17,6 +17,44 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class EntityUtils_UnitTest {
 
 	@Test
+	public void null_operator_values_in_identical_statements_do_not_differ() {
+		String json = """
+				{ "metadata_policy": { "openid_relying_party": { "spiffe_id": { "value": null } } } }
+				""";
+
+		List<String> differences = EntityUtils.diffEntityStatements(List.of("metadata_policy"),
+			JsonParser.parseString(json), JsonParser.parseString(json));
+
+		assertTrue(differences.isEmpty());
+	}
+
+	@Test
+	public void null_differs_from_a_non_null_value() {
+		JsonElement a = JsonParser.parseString("""
+				{ "metadata_policy": { "openid_relying_party": { "spiffe_id": { "value": null } } } }
+				""");
+		JsonElement b = JsonParser.parseString("""
+				{ "metadata_policy": { "openid_relying_party": { "spiffe_id": { "value": "spiffe://example" } } } }
+				""");
+
+		assertEquals(List.of("metadata_policy"), EntityUtils.diffEntityStatements(List.of("metadata_policy"), a, b));
+		assertEquals(List.of("metadata_policy"), EntityUtils.diffEntityStatements(List.of("metadata_policy"), b, a));
+	}
+
+	@Test
+	public void null_differs_from_an_absent_member() {
+		JsonElement a = JsonParser.parseString("""
+				{ "metadata_policy": { "openid_relying_party": { "spiffe_id": { "value": null } } } }
+				""");
+		JsonElement b = JsonParser.parseString("""
+				{ "metadata_policy": { "openid_relying_party": { "spiffe_id": { } } } }
+				""");
+
+		assertEquals(List.of("metadata_policy"), EntityUtils.diffEntityStatements(List.of("metadata_policy"), a, b));
+		assertEquals(List.of("metadata_policy"), EntityUtils.diffEntityStatements(List.of("metadata_policy"), b, a));
+	}
+
+	@Test
 	public void property_order_does_not_matter_when_comparing_json_objects() {
 		String jsonStringA = """
 				{ "prop1": "value1", "prop2": "value2", "prop3": "value3"}

@@ -6,7 +6,9 @@ import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.JWSObject;
 import com.nimbusds.jose.JWSSigner;
+import com.nimbusds.jose.Payload;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.KeyUse;
@@ -233,6 +235,35 @@ public class CompareTrustChains_UnitTest {
 		ConditionError ex = assertThrows(ConditionError.class, () -> cond.execute(env));
 
 		assertEquals("CompareTrustChains: The trust chains do not match", ex.getMessage());
+	}
+
+	@Test
+	public void it_does_not_throw_when_identical_metadata_policies_contain_a_null_value_operator() {
+		String subordinateStatement = createSignedJWS("""
+				{
+				  "iss": "%s",
+				  "sub": "%s",
+				  "iat": 1793735000,
+				  "exp": 1793738600,
+				  "metadata_policy": {
+				    "openid_relying_party": {
+				      "client_attesters": { "value": [] },
+				      "response_types": { "subset_of": ["code"] },
+				      "spiffe_id": { "value": null }
+				    }
+				  }
+				}
+				""".formatted(INTERMEDIATE, LEAF));
+		String leaf = createEntityStatementJWS(LEAF, LEAF, AUD, NOW, NOW, createJWKSet());
+		String trustAnchor = createEntityStatementJWS(TRUST_ANCHOR, INTERMEDIATE, AUD, NOW, NOW, createJWKSet());
+
+		JsonObject trustChains = getTrustChains(
+			List.of(leaf, subordinateStatement, trustAnchor),
+			List.of(leaf, subordinateStatement, trustAnchor)
+		);
+		env.putObject("trust_chains", trustChains);
+
+		cond.execute(env);
 	}
 
 	@Test
@@ -558,6 +589,17 @@ public class CompareTrustChains_UnitTest {
 		}
 
 		return signedJWT.serialize();
+	}
+
+	private static String createSignedJWS(String payloadJson) {
+		JWSHeader header = new JWSHeader.Builder(JWSAlgorithm.RS256).type(JOSEObjectType.JWT).keyID("key1").build();
+		try {
+			JWSObject jwsObject = new JWSObject(header, new Payload(payloadJson));
+			jwsObject.sign(new RSASSASigner(new RSAKeyGenerator(2048).generate()));
+			return jwsObject.serialize();
+		} catch (JOSEException e) {
+			throw new RuntimeException(e);
+		}
 	}
 
 	public static String createJWKSet() {
