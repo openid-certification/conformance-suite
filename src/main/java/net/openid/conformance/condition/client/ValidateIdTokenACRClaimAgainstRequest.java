@@ -24,6 +24,14 @@ public class ValidateIdTokenACRClaimAgainstRequest extends AbstractCondition {
 			}
 		}
 
+		// OIDC Core 5.5.1.1 only requires a match for an essential claim with specific values.
+		JsonElement acr = env.getElementFromObject("authorization_endpoint_request", "claims.id_token.acr");
+		if (acr == null || acr.isJsonNull()
+			|| !Boolean.TRUE.equals(env.getBoolean("authorization_endpoint_request", "claims.id_token.acr.essential"))) {
+			logSuccess("No essential acr value to match in the ID Token");
+			return env;
+		}
+
 		JsonElement requestedAcrValue = env.getElementFromObject("authorization_endpoint_request", "claims.id_token.acr.value");
 		JsonElement requestedAcrValues = env.getElementFromObject("authorization_endpoint_request", "claims.id_token.acr.values");
 		ArrayList<String> requestedValues = new ArrayList<>();
@@ -35,7 +43,7 @@ public class ValidateIdTokenACRClaimAgainstRequest extends AbstractCondition {
 		} else if (requestedAcrValue != null) {
 			requestedValues.add(OIDFJSON.getString(requestedAcrValue));
 		} else {
-			logSuccess("Nothing to check; the conformance suite did not request an acr claim in request object");
+			logSuccess("The essential acr claim did not name a specific value");
 			return env;
 		}
 
