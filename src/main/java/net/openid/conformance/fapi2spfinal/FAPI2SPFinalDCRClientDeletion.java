@@ -17,12 +17,12 @@ import net.openid.conformance.condition.client.ValidateErrorFromTokenEndpointRes
 import net.openid.conformance.testmodule.PublishTestModule;
 
 @PublishTestModule(
-	testName = "fapi2-security-profile-final-brazildcr-client-delete",
-	displayName = "FAPI2-Security-Profile-Final: Brazil DCR client deletion",
-	summary = "Obtain a software statement from the Brazil directory (using the client MTLS certificate and directory client id provided in the test configuration), register a new client on the target authorization server then check behaviour of GET/DELETE operations after client deletion.",
+	testName = "fapi2-security-profile-final-dcr-client-delete",
+	displayName = "FAPI2-Security-Profile-Final: DCR client deletion",
+	summary = "Obtain a software statement, register a new client on the target authorization server then check behaviour of GET/DELETE operations after client deletion.",
 	profile = "FAPI2-Security-Profile-Final"
 )
-public class FAPI2SPFinalBrazilDCRClientDeletion extends AbstractFAPI2SPFinalBrazilDCR {
+public class FAPI2SPFinalDCRClientDeletion extends AbstractFAPI2SPFinalDCR {
 
 	protected void performClientCredentialsGrant() {
 		callAndStopOnFailure(CreateTokenEndpointRequestForClientCredentialsGrant.class);

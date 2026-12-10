@@ -3,37 +3,28 @@ package net.openid.conformance.fapi2spfinal;
 import net.openid.conformance.condition.Condition;
 import net.openid.conformance.condition.client.CallDynamicRegistrationEndpoint;
 import net.openid.conformance.condition.client.CheckErrorFromDynamicRegistrationEndpointIsInvalidRedirectUriOrInvalidClientMetadata;
-import net.openid.conformance.condition.client.CreateBadRedirectUri;
 import net.openid.conformance.condition.client.EnsureContentTypeJson;
 import net.openid.conformance.condition.client.EnsureHttpStatusCodeIs400;
+import net.openid.conformance.condition.client.RemoveRedirectUrisFromDynamicClientRegistrationEndpointRequest;
 import net.openid.conformance.testmodule.PublishTestModule;
 
 @PublishTestModule(
-	testName = "fapi2-security-profile-final-brazil-dcr-invalid-redirect-uri",
-	displayName = "FAPI2-Security-Profile-Final: Brazil DCR Invalid Redirect URI",
-	summary = "Perform the DCR flow, but requesting a redirect uri not present in the software statement - the server must reject the registration attempt.",
+	testName = "fapi2-security-profile-final-brazil-dcr-no-redirect-uri",
+	displayName = "FAPI2-Security-Profile-Final: Brazil DCR no redirect uri",
+	summary = "Perform the DCR flow, but without including a redirect uri in the request body - the server must reject the registration attempt.",
 	profile = "FAPI2-Security-Profile-Final"
 )
-public class FAPI2SPFinalBrazilDCRInvalidRedirectUri extends AbstractFAPI2SPFinalBrazilDCR {
-
-	@Override
-	protected void configureClient() {
-		callAndStopOnFailure(CreateBadRedirectUri.class);
-		exposeEnvString("redirect_uri");
-
-		super.configureClient();
-	}
+public class FAPI2SPFinalDCRNoRedirectUri extends AbstractFAPI2SPFinalDCR {
 
 	@Override
 	protected void setupResourceEndpoint() {
-	}
-
-	@Override
-	protected void validateSsa() {
+		// not needed as resource endpoint won't be called
 	}
 
 	@Override
 	protected void callRegistrationEndpoint() {
+		callAndStopOnFailure(RemoveRedirectUrisFromDynamicClientRegistrationEndpointRequest.class, "BrazilOBDCR-7.1-6");
+
 		callAndStopOnFailure(CallDynamicRegistrationEndpoint.class);
 
 		env.mapKey("endpoint_response", "dynamic_registration_endpoint_response");

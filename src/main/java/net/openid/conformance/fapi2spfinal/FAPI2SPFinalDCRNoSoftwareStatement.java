@@ -14,7 +14,7 @@ import net.openid.conformance.testmodule.PublishTestModule;
 	summary = "Perform the DCR flow, but without including a software statement (the values in the software statement are added to the body of the request) - the server must reject the registration attempt.",
 	profile = "FAPI2-Security-Profile-Final"
 )
-public class FAPI2SPFinalBrazilDCRNoSoftwareStatement extends AbstractFAPI2SPFinalBrazilDCR {
+public class FAPI2SPFinalDCRNoSoftwareStatement extends AbstractFAPI2SPFinalDCR {
 
 	@Override
 	protected void addSoftwareStatementToRegistrationRequest() {

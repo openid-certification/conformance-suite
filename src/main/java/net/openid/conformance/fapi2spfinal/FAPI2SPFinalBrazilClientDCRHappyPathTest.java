@@ -121,7 +121,7 @@ public class FAPI2SPFinalBrazilClientDCRHappyPathTest extends AbstractFAPI2SPFin
 		} else if (path.equals(env.getString("registration_client_uri", "path"))) {
 			if (OIDFJSON.getString(requestParts.get("method")).equals("DELETE")) {
 				// We ignore this to keep the OP tests against RP tests happy,
-				// fapi2-security-profile-final-brazildcr-happy-flow calls DELETE as it's final step.
+				// fapi2-security-profile-final-dcr-happy-flow calls DELETE as it's final step.
 				return new ResponseEntity<Object>("", HttpStatus.NO_CONTENT);
 			}
 

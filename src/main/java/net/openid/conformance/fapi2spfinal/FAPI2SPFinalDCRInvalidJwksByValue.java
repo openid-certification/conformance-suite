@@ -1,24 +1,30 @@
 package net.openid.conformance.fapi2spfinal;
 
 import net.openid.conformance.condition.Condition;
+import net.openid.conformance.condition.client.AddPublicJwksToDynamicRegistrationRequest;
 import net.openid.conformance.condition.client.CallDynamicRegistrationEndpoint;
 import net.openid.conformance.condition.client.CheckErrorFromDynamicRegistrationEndpointIsInvalidClientMetadata;
-import net.openid.conformance.condition.client.CreateJwksUri;
 import net.openid.conformance.condition.client.EnsureContentTypeJson;
 import net.openid.conformance.condition.client.EnsureHttpStatusCodeIs400;
+import net.openid.conformance.condition.client.GeneratePS256ClientJWKsWithKeyID;
 import net.openid.conformance.testmodule.PublishTestModule;
 
 @PublishTestModule(
-	testName = "fapi2-security-profile-final-brazil-dcr-invalid-jwks-uri",
-	displayName = "FAPI2-Security-Profile-Final: Brazil DCR Invalid JWKS URI",
-	summary = "Perform the DCR flow, but requesting a jwks uri not hosted on the OB Brazil directory - the server must reject the registration attempt.",
+	testName = "fapi2-security-profile-final-brazil-dcr-invalid-jwks-by-value",
+	displayName = "FAPI2-Security-Profile-Final: Brazil DCR Invalid JWKS by value",
+	summary = "Perform the DCR flow, but passing a jwks by value - the server must reject the registration attempt.",
 	profile = "FAPI2-Security-Profile-Final"
 )
-public class FAPI2SPFinalBrazilDCRInvalidJwksUri extends AbstractFAPI2SPFinalBrazilDCR {
+public class FAPI2SPFinalDCRInvalidJwksByValue extends AbstractFAPI2SPFinalDCR {
 
 	@Override
 	protected void setupJwksUri() {
-		callAndStopOnFailure(CreateJwksUri.class);
+		callAndStopOnFailure(GeneratePS256ClientJWKsWithKeyID.class);
+	}
+
+	@Override
+	protected void addJwksToRequest() {
+		callAndStopOnFailure(AddPublicJwksToDynamicRegistrationRequest.class);
 	}
 
 	@Override

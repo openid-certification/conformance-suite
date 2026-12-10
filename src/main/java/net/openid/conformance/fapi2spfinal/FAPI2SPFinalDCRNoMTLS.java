@@ -8,7 +8,7 @@ import net.openid.conformance.testmodule.PublishTestModule;
 	summary = "Perform the DCR flow, but without presenting a TLS client certificate - the server must reject the registration attempt, either by refusing the TLS negotiation or returning a valid error response. The client configuration endpoint GET and DELETE methods are called without a TLS certificate and must be rejected.",
 	profile = "FAPI2-Security-Profile-Final"
 )
-public class FAPI2SPFinalBrazilDCRNoMTLS extends AbstractFAPI2SPFinalBrazilDCRMTLSIssue {
+public class FAPI2SPFinalDCRNoMTLS extends AbstractFAPI2SPFinalDCRMTLSIssue {
 
 	@Override
 	protected void mapToWrongMTLS() {

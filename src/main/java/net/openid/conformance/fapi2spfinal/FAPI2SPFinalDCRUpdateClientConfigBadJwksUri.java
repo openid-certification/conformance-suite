@@ -12,12 +12,12 @@ import net.openid.conformance.condition.client.EnsureHttpStatusCodeIs400;
 import net.openid.conformance.testmodule.PublishTestModule;
 
 @PublishTestModule(
-	testName = "fapi2-security-profile-final-brazildcr-update-client-config-bad-jwks-uri",
-	displayName = "FAPI2-Security-Profile-Final: Brazil DCR update client config",
-	summary = "Obtain a software statement from the Brazil directory (using the client MTLS certificate and directory client id provided in the test configuration), register a new client on the target authorization server and then use a PUT to try and change the jwks_uri to an invalid one, the server must return an 'invalid_client_metadata' error.",
+	testName = "fapi2-security-profile-final-dcr-update-client-config-bad-jwks-uri",
+	displayName = "FAPI2-Security-Profile-Final: DCR update client config",
+	summary = "Obtain a software statement, register a new client on the target authorization server and then use a PUT to try and change the jwks_uri to an invalid one, the server must return an 'invalid_client_metadata' error.",
 	profile = "FAPI2-Security-Profile-Final"
 )
-public class FAPI2SPFinalBrazilDCRUpdateClientConfigBadJwksUri extends AbstractFAPI2SPFinalBrazilDCR {
+public class FAPI2SPFinalDCRUpdateClientConfigBadJwksUri extends AbstractFAPI2SPFinalDCR {
 	String originalRedirectUri;
 
 	@Override

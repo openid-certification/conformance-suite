@@ -25,23 +25,23 @@ public class FAPI2SPFinalBrazilDCRTestPlan implements TestPlan {
 		return List.of(
 			new ModuleListEntry(
 				List.of(
-					FAPI2SPFinalBrazilDCRHappyFlow.class,
-					FAPI2SPFinalBrazilDCRHappyFlowVariant.class,
+					FAPI2SPFinalDCRHappyFlow.class,
+					FAPI2SPFinalDCRHappyFlowVariant.class,
 					FAPI2SPFinalBrazilDCRHappyFlowVariant2.class,
-					FAPI2SPFinalBrazilDCRClientDeletion.class,
-					FAPI2SPFinalBrazilDCRInvalidRegistrationAccessToken.class,
-					FAPI2SPFinalBrazilDCRInvalidSoftwareStatementSignature.class,
-					FAPI2SPFinalBrazilDCRNoSoftwareStatement.class,
-					FAPI2SPFinalBrazilDCRNoMTLS.class,
-					FAPI2SPFinalBrazilDCRBadMTLS.class,
-					FAPI2SPFinalBrazilDCRUpdateClientConfig.class,
-					FAPI2SPFinalBrazilDCRUpdateClientConfigBadJwksUri.class,
-					FAPI2SPFinalBrazilDCRUpdateClientConfigInvalidJwksByValue.class,
-					FAPI2SPFinalBrazilDCRUpdateClientConfigInvalidRedirectUri.class,
-					FAPI2SPFinalBrazilDCRNoRedirectUri.class,
-					FAPI2SPFinalBrazilDCRInvalidRedirectUri.class,
-					FAPI2SPFinalBrazilDCRInvalidJwksUri.class,
-					FAPI2SPFinalBrazilDCRInvalidJwksByValue.class
+					FAPI2SPFinalDCRClientDeletion.class,
+					FAPI2SPFinalDCRInvalidRegistrationAccessToken.class,
+					FAPI2SPFinalDCRInvalidSoftwareStatementSignature.class,
+					FAPI2SPFinalDCRNoSoftwareStatement.class,
+					FAPI2SPFinalDCRNoMTLS.class,
+					FAPI2SPFinalDCRBadMTLS.class,
+					FAPI2SPFinalDCRUpdateClientConfig.class,
+					FAPI2SPFinalDCRUpdateClientConfigBadJwksUri.class,
+					FAPI2SPFinalDCRUpdateClientConfigInvalidJwksByValue.class,
+					FAPI2SPFinalDCRUpdateClientConfigInvalidRedirectUri.class,
+					FAPI2SPFinalDCRNoRedirectUri.class,
+					FAPI2SPFinalDCRInvalidRedirectUri.class,
+					FAPI2SPFinalDCRInvalidJwksUri.class,
+					FAPI2SPFinalDCRInvalidJwksByValue.class
 				),
 				List.of(new Variant(FAPI2FinalOPProfile.class, "openbanking_brazil"))
 			)

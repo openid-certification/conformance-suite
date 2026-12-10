@@ -82,7 +82,7 @@ import java.util.function.Supplier;
 @VariantHidesConfigurationFields(parameter = FAPI2FinalOPProfile.class, value = "openbanking_chile", configurationFields = {
 	"directory.apibase"
 })
-public abstract class AbstractFAPI2SPFinalBrazilDCR extends AbstractFAPI2SPFinalServerTestModule {
+public abstract class AbstractFAPI2SPFinalDCR extends AbstractFAPI2SPFinalServerTestModule {
 	protected void getSsa() {
 
 		Supplier<? extends ConditionSequence> directoryConfigurationSteps = profileBehavior.getDirectoryConfigurationSteps();

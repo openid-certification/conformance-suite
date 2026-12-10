@@ -10,7 +10,7 @@ import net.openid.conformance.condition.client.EnsureContentTypeJson;
 import net.openid.conformance.condition.client.EnsureHttpStatusCodeIs400or401;
 import net.openid.conformance.condition.client.UnregisterDynamicallyRegisteredClientExpectingFailure;
 
-public abstract class AbstractFAPI2SPFinalBrazilDCRMTLSIssue extends AbstractFAPI2SPFinalBrazilDCR {
+public abstract class AbstractFAPI2SPFinalDCRMTLSIssue extends AbstractFAPI2SPFinalDCR {
 	protected abstract void mapToWrongMTLS();
 
 	@Override
