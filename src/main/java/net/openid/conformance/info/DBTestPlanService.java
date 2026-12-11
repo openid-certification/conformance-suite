@@ -645,6 +645,8 @@ public class DBTestPlanService implements TestPlanService {
 		// It does NOT serve the ordinary "my plans" listing, which scopes on the whole `owner`
 		// sub-document rather than on `owner.sub` (see ownerScope) and so cannot use this index;
 		// that listing rides `started` and stops at a page, which is why it has never needed one.
+		//
+		// It does serve currentUserHasPlansToList, which runs for every login that ends on `/`.
 		collection.createIndex(new Document("owner.sub", 1).append("started", -1));
 	}
 
