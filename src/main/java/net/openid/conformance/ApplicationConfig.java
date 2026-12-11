@@ -144,7 +144,8 @@ public class ApplicationConfig implements WebMvcConfigurer {
 
 	// `/` and the legacy `/index.html` are owned by the auth-aware
 	// net.openid.conformance.ui.HomeController (anonymous -> /login.html,
-	// authenticated -> /plans.html). They used to be unconditional
+	// authenticated -> /plans.html, or /schedule-test.html for a user who has
+	// no plans yet). They used to be unconditional
 	// addViewControllers redirects to /plans.html here, but view-controller
 	// mappings cannot read the SecurityContext, so the redirect moved into a
 	// @Controller. Annotated controllers take precedence over Spring Boot's

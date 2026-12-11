@@ -1,5 +1,6 @@
 package net.openid.conformance.ui;
 
+import net.openid.conformance.info.TestPlanService;
 import net.openid.conformance.security.AuthenticationFacade;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -17,8 +18,9 @@ import java.util.Arrays;
 
 /**
  * Pins the auth-aware home routing contract ({@link HomeController}): anonymous
- * visitors land on the login page, authenticated users land on the plans home,
- * and the redirect stays temporary so browsers never cache the auth decision.
+ * visitors land on the login page, users with plans on the plans home, users
+ * without any on the page that schedules a first one, and the redirect stays
+ * temporary so browsers never cache the decision.
  *
  * Pure unit test by repo convention — there is no MockMvc/@SpringBootTest
  * infrastructure (see the header of frontend/e2e/plans-url-compat.spec.js), so
@@ -31,13 +33,16 @@ public class HomeController_UnitTest {
 	@Mock
 	private AuthenticationFacade authenticationFacade;
 
+	@Mock
+	private TestPlanService testPlanService;
+
 	@InjectMocks
 	private HomeController controller;
 
 	@Test
-	public void authenticated_user_is_redirected_to_the_plans_home() {
-		// isAdmin() is intentionally not stubbed: isUser() short-circuits the OR.
+	public void user_with_plans_is_redirected_to_the_plans_home() {
 		Mockito.when(authenticationFacade.isUser()).thenReturn(true);
+		Mockito.when(testPlanService.currentUserHasPlansToList()).thenReturn(true);
 
 		ResponseEntity<Void> response = controller.home();
 
@@ -46,12 +51,25 @@ public class HomeController_UnitTest {
 	}
 
 	@Test
-	public void admin_authority_alone_is_redirected_to_the_plans_home() {
-		// Proves the OR's second operand on its own. (Note: the dev-profile dummy
-		// admin carries BOTH ROLE_USER and ROLE_ADMIN — see DummyUserFilter — so
-		// this mock shape pins the branch logic, not a real session fixture.)
+	public void user_without_plans_is_redirected_to_schedule_a_first_one() {
+		Mockito.when(authenticationFacade.isUser()).thenReturn(true);
+		Mockito.when(testPlanService.currentUserHasPlansToList()).thenReturn(false);
+
+		ResponseEntity<Void> response = controller.home();
+
+		// Temporary like the others: the answer changes with the user's first plan.
+		Assertions.assertEquals(HttpStatus.FOUND, response.getStatusCode());
+		Assertions.assertEquals(URI.create("/schedule-test.html"), response.getHeaders().getLocation());
+	}
+
+	@Test
+	public void admin_authority_alone_is_enough_to_be_signed_in() {
+		// Proves the role check's second operand on its own. (Note: the dev-profile
+		// dummy admin carries BOTH ROLE_USER and ROLE_ADMIN — see DummyUserFilter —
+		// so this mock shape pins the branch logic, not a real session fixture.)
 		Mockito.when(authenticationFacade.isUser()).thenReturn(false);
 		Mockito.when(authenticationFacade.isAdmin()).thenReturn(true);
+		Mockito.when(testPlanService.currentUserHasPlansToList()).thenReturn(true);
 
 		ResponseEntity<Void> response = controller.home();
 
@@ -71,25 +89,24 @@ public class HomeController_UnitTest {
 		// login.html after they authenticate.
 		Assertions.assertEquals(HttpStatus.FOUND, response.getStatusCode());
 		Assertions.assertEquals(URI.create("/login.html"), response.getHeaders().getLocation());
+		Mockito.verifyNoInteractions(testPlanService);
 	}
 
 	@Test
-	public void private_link_guest_falls_to_the_login_branch() {
+	public void private_link_guest_is_redirected_to_the_login_page() {
 		// In production a private-link session never reaches this controller for
 		// "/" — the denyAll matcher in WebSecurityOidcLoginConfig is registered
-		// first. This pins the defensive posture: a guest carries neither
-		// ROLE_USER nor ROLE_ADMIN, so even if the chain ordering ever changed,
-		// the controller must not route a guest toward the listing pages.
-		// (isPrivateLinkUser() is deliberately not consulted by the controller.)
-		Mockito.when(authenticationFacade.isUser()).thenReturn(false);
-		Mockito.when(authenticationFacade.isAdmin()).thenReturn(false);
+		// first. This pins the defensive posture should the chain ordering ever
+		// change: a guest carries ROLE_USER (see PrivateLinkUserDetailsService) and
+		// the principal of whoever shared the link, so without a check of its own
+		// the controller would answer for that person's plans.
+		Mockito.when(authenticationFacade.isPrivateLinkUser()).thenReturn(true);
+		Mockito.lenient().when(authenticationFacade.isUser()).thenReturn(true);
 
 		ResponseEntity<Void> response = controller.home();
 
 		Assertions.assertEquals(URI.create("/login.html"), response.getHeaders().getLocation());
-		// Executable pin of the comment above: the routing decision must not
-		// consult the private-link flag (guests fall through the role checks).
-		Mockito.verify(authenticationFacade, Mockito.never()).isPrivateLinkUser();
+		Mockito.verifyNoInteractions(testPlanService);
 	}
 
 	@Test

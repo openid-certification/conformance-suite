@@ -171,6 +171,21 @@ class DBTestPlanService_UnitTest {
 	}
 
 	@Test
+	void whetherAUserHasPlansToListIsAskedWithTheScopeOfTheirListingAndTheIndexedOwnerSub() {
+		// the first clause is the listing's own, so the two can never disagree; the second is
+		// what the owner.sub index serves, without which a user who has no plans costs a scan
+		// of everyone's
+		assertThat(DBTestPlanService.anyPlanToListQuery(OWNER).getQueryObject()).isEqualTo(new Document("$and", List.of(
+			new Document("owner", new Document(OWNER)),
+			new Document("owner.sub", "developer").append("owner.iss", "https://developer.com"))));
+	}
+
+	@Test
+	void anAdminHasPlansToListAsSoonAsAnyoneHasCreatedOne() {
+		assertThat(DBTestPlanService.anyPlanToListQuery(null).getQueryObject()).isEmpty();
+	}
+
+	@Test
 	void namingAnOwnerCannotWidenWhatAnyoneElseMaySee() {
 		// both clauses survive, so asking for someone else's plans lists nothing at all rather
 		// than listing theirs; merging them into one document would drop the caller's own
