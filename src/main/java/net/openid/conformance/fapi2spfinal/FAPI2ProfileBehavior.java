@@ -167,6 +167,16 @@ public class FAPI2ProfileBehavior {
 	}
 
 	/**
+	 * Dynamic client registration: whether DCR client deletion verifies the client before and after
+	 * deletion using {@code client_credentials} grant requests rather than a full authorization flow.
+	 * Profiles whose dynamically registered clients support {@code client_credentials} (such as Open
+	 * Finance Brazil) override this to return {@code true}.
+	 */
+	public boolean dcrClientDeletionUsesClientCredentialsGrant() {
+		return false;
+	}
+
+	/**
 	 * Set up the resource endpoint. Default calls GetResourceEndpointConfiguration
 	 * and the resource configuration sequence.
 	 */

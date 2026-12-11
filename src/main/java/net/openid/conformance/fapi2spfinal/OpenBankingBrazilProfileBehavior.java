@@ -227,6 +227,11 @@ public class OpenBankingBrazilProfileBehavior extends FAPI2ProfileBehavior {
 	}
 
 	@Override
+	public boolean dcrClientDeletionUsesClientCredentialsGrant() {
+		return true;
+	}
+
+	@Override
 	public ConditionSequence setTokenEndpointScopeForClientCredentials() {
 		if (module.scopeContains("payments")) {
 			return new AbstractConditionSequence() {
