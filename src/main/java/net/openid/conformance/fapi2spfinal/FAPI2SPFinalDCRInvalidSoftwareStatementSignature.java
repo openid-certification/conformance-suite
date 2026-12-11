@@ -9,8 +9,8 @@ import net.openid.conformance.condition.client.InvalidateSoftwareStatementSignat
 import net.openid.conformance.testmodule.PublishTestModule;
 
 @PublishTestModule(
-	testName = "fapi2-security-profile-final-brazil-dcr-invalid-software-statement-signature",
-	displayName = "FAPI2-Security-Profile-Final: Brazil DCR invalidate software statement signature",
+	testName = "fapi2-security-profile-final-dcr-invalid-software-statement-signature",
+	displayName = "FAPI2-Security-Profile-Final: DCR invalidate software statement signature",
 	summary = "Perform the DCR flow, but using a software statement where the signature has been invalidated - the server must reject the registration attempt.",
 	profile = "FAPI2-Security-Profile-Final"
 )

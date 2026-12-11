@@ -9,8 +9,8 @@ import net.openid.conformance.condition.client.RemoveRedirectUrisFromDynamicClie
 import net.openid.conformance.testmodule.PublishTestModule;
 
 @PublishTestModule(
-	testName = "fapi2-security-profile-final-brazil-dcr-no-redirect-uri",
-	displayName = "FAPI2-Security-Profile-Final: Brazil DCR no redirect uri",
+	testName = "fapi2-security-profile-final-dcr-no-redirect-uri",
+	displayName = "FAPI2-Security-Profile-Final: DCR no redirect uri",
 	summary = "Perform the DCR flow, but without including a redirect uri in the request body - the server must reject the registration attempt.",
 	profile = "FAPI2-Security-Profile-Final"
 )

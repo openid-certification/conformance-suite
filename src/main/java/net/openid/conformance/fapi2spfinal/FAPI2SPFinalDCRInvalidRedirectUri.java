@@ -9,8 +9,8 @@ import net.openid.conformance.condition.client.EnsureHttpStatusCodeIs400;
 import net.openid.conformance.testmodule.PublishTestModule;
 
 @PublishTestModule(
-	testName = "fapi2-security-profile-final-brazil-dcr-invalid-redirect-uri",
-	displayName = "FAPI2-Security-Profile-Final: Brazil DCR Invalid Redirect URI",
+	testName = "fapi2-security-profile-final-dcr-invalid-redirect-uri",
+	displayName = "FAPI2-Security-Profile-Final: DCR Invalid Redirect URI",
 	summary = "Perform the DCR flow, but requesting a redirect uri not present in the software statement - the server must reject the registration attempt.",
 	profile = "FAPI2-Security-Profile-Final"
 )

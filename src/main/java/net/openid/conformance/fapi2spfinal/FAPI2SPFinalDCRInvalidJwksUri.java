@@ -9,9 +9,9 @@ import net.openid.conformance.condition.client.EnsureHttpStatusCodeIs400;
 import net.openid.conformance.testmodule.PublishTestModule;
 
 @PublishTestModule(
-	testName = "fapi2-security-profile-final-brazil-dcr-invalid-jwks-uri",
-	displayName = "FAPI2-Security-Profile-Final: Brazil DCR Invalid JWKS URI",
-	summary = "Perform the DCR flow, but requesting a jwks uri not hosted on the OB Brazil directory - the server must reject the registration attempt.",
+	testName = "fapi2-security-profile-final-dcr-invalid-jwks-uri",
+	displayName = "FAPI2-Security-Profile-Final: DCR Invalid JWKS URI",
+	summary = "Perform the DCR flow, but requesting a jwks uri not hosted on the directory - the server must reject the registration attempt.",
 	profile = "FAPI2-Security-Profile-Final"
 )
 public class FAPI2SPFinalDCRInvalidJwksUri extends AbstractFAPI2SPFinalDCR {

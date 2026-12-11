@@ -10,8 +10,8 @@ import net.openid.conformance.condition.client.GeneratePS256ClientJWKsWithKeyID;
 import net.openid.conformance.testmodule.PublishTestModule;
 
 @PublishTestModule(
-	testName = "fapi2-security-profile-final-brazil-dcr-invalid-jwks-by-value",
-	displayName = "FAPI2-Security-Profile-Final: Brazil DCR Invalid JWKS by value",
+	testName = "fapi2-security-profile-final-dcr-invalid-jwks-by-value",
+	displayName = "FAPI2-Security-Profile-Final: DCR Invalid JWKS by value",
 	summary = "Perform the DCR flow, but passing a jwks by value - the server must reject the registration attempt.",
 	profile = "FAPI2-Security-Profile-Final"
 )
