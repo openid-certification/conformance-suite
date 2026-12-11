@@ -1,13 +1,17 @@
 package net.openid.conformance.info;
 
+import com.google.common.collect.ImmutableMap;
+import net.openid.conformance.security.AuthenticationFacade;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +21,8 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * The listing query built for {@code GET /api/plan}. Everything asserted here is decided
@@ -183,6 +189,27 @@ class DBTestPlanService_UnitTest {
 	@Test
 	void anAdminHasPlansToListAsSoonAsAnyoneHasCreatedOne() {
 		assertThat(DBTestPlanService.anyPlanToListQuery(null).getQueryObject()).isEmpty();
+	}
+
+	@Test
+	void aUserIsAskedAboutTheirOwnPlansAndAnAdminAboutEveryones() {
+		MongoTemplate mongoTemplate = mock(MongoTemplate.class);
+		AuthenticationFacade authenticationFacade = mock(AuthenticationFacade.class);
+		DBTestPlanService service = new DBTestPlanService();
+		ReflectionTestUtils.setField(service, "mongoTemplate", mongoTemplate);
+		ReflectionTestUtils.setField(service, "authenticationFacade", authenticationFacade);
+		when(authenticationFacade.getPrincipal()).thenReturn(ImmutableMap.copyOf(OWNER));
+		// somebody has plans, but not this user
+		when(mongoTemplate.exists(DBTestPlanService.anyPlanToListQuery(null), DBTestPlanService.COLLECTION)).thenReturn(true);
+
+		assertThat(service.currentUserHasPlansToList()).isFalse();
+
+		when(authenticationFacade.isAdmin()).thenReturn(true);
+		assertThat(service.currentUserHasPlansToList()).isTrue();
+
+		when(authenticationFacade.isAdmin()).thenReturn(false);
+		when(mongoTemplate.exists(DBTestPlanService.anyPlanToListQuery(OWNER), DBTestPlanService.COLLECTION)).thenReturn(true);
+		assertThat(service.currentUserHasPlansToList()).isTrue();
 	}
 
 	@Test
