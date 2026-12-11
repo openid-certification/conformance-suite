@@ -1491,7 +1491,7 @@ async def main():
         fapi2id2 = all_test_modules[m]['profile'] in ['FAPI2-Security-Profile-ID2']
         oid4vp = all_test_modules[m]['profile'] in ['OID4VP-ID2', 'OID4VP-ID3', 'OID4VP-1FINAL']
         oid4vci = all_test_modules[m]['profile'] in ['OID4VCI-1_0']
-        brazildcr = re.match(r'.*brazil.*dcr.*', m)
+        brazildcr = re.match(r'.*dcr.*', m)
         obuk = re.match(r'.*ensure-server-handles-non-matching-intent-id.*', m) or \
           re.match(r'.*test-essential-acr-sca-claim.*', m)
 
