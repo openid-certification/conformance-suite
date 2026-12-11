@@ -137,10 +137,11 @@
                     }
                     // Resolve the deferred (no-public-param) first-paint fetch.
                     // In production, anonymous bare /plans.html is intercepted
-                    // by Spring Security before this page loads and replayed
-                    // after login. The anonymous fallback is kept for static
-                    // harnesses and degraded deployments that serve this shell
-                    // directly.
+                    // by Spring Security before this page loads, and the login
+                    // that follows ends on / (see HomeController), which brings
+                    // back here those who have plans to list. The anonymous
+                    // fallback is kept for static harnesses and degraded
+                    // deployments that serve this shell directly.
                     if (planList.hasAttribute('defer-initial-fetch')) {
                         if (!authenticated) {
                             planList.setAttribute('is-public', '');

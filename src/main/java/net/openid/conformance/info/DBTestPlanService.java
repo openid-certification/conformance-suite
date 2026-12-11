@@ -286,6 +286,26 @@ public class DBTestPlanService implements TestPlanService {
 				(s, p) -> plans.findAllSearchAsSlice(s, p));
 	}
 
+	@Override
+	public boolean currentUserHasPlansToList() {
+		return mongoTemplate.exists(
+				anyPlanToListQuery(authenticationFacade.isAdmin() ? null : authenticationFacade.getPrincipal()), COLLECTION);
+	}
+
+	/**
+	 * The listing's own scope, with {@code owner.sub} named as well so that the {@code owner.sub}
+	 * index serves it (see {@link #createIndexes}). The listing gets by without, as it stops at a
+	 * full page; for a user who has no plans there is nothing to stop at.
+	 *
+	 * @param principal whose plans the caller may see at all, or null for an admin, who may see
+	 *                  everyone's
+	 * @return the query matching every plan the caller's unfiltered listing shows
+	 */
+	static Query anyPlanToListQuery(Map<String, String> principal) {
+		return principal == null ? new Query()
+				: new Query(ownerScope(principal, new PlanOwner(principal.get("sub"), principal.get("iss"))));
+	}
+
 	/**
 	 * The criteria that decide which plans a listing may show at all. Narrowing to an
 	 * {@code owner} is expressed <b>here</b> rather than in {@link PlanListFilter}, because

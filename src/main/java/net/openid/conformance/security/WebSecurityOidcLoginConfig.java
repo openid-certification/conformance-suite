@@ -242,7 +242,8 @@ class WebSecurityOidcLoginConfig {
 
 			// `/` and the legacy `/index.html` resolve via the auth-aware
 			// net.openid.conformance.ui.HomeController (anonymous -> 302
-			// /login.html, authenticated -> 302 /plans.html). Both must stay
+			// /login.html, authenticated -> 302 /plans.html, or
+			// /schedule-test.html without any plans). Both must stay
 			// permitted here so anonymous requests reach that controller at all —
 			// this chain ends with anyRequest().authenticated(). Listing pages are
 			// intentionally NOT permitted here: bare `/plans.html` and `/logs.html`

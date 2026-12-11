@@ -47,6 +47,12 @@ public interface TestPlanService {
 	PaginationResponse<Plan> getPaginatedPlansForCurrentUser(PaginationRequest page, PlanListFilter filter, PlanOwner owner);
 
 	/**
+	 * @return whether {@link #getPaginatedPlansForCurrentUser} has anything to list for the current
+	 *         user: any plan at all for an admin, one of their own otherwise
+	 */
+	boolean currentUserHasPlansToList();
+
+	/**
 	 * Lists the published plans, which anyone may see.
 	 *
 	 * @param page   the page to return

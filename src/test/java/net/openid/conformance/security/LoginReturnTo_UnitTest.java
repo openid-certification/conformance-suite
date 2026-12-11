@@ -7,6 +7,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -45,6 +46,80 @@ class LoginReturnTo_UnitTest {
 		assertThat(response.getRedirectedUrl()).isEqualTo(PLAN_PAGE);
 		// used once: a later login without a page goes to the default
 		assertThat(completeLogin(session).getRedirectedUrl()).isEqualTo("/");
+	}
+
+	@Test
+	void aLoginStartedFromThePlansListingGoesHomeWhichKnowsWhetherThereAreAnyPlans() throws Exception {
+		MockHttpSession session = new MockHttpSession();
+		startLogin(session, "/plans.html");
+
+		assertThat(completeLogin(session).getRedirectedUrl()).isEqualTo("/");
+	}
+
+	@Test
+	void aLoginForcedByAskingForThePlansListingGoesHomeToo() throws Exception {
+		MockHttpSession session = new MockHttpSession();
+		askForWhileLoggedOut(session, "/plans.html", null);
+		startLogin(session, null);
+
+		assertThat(completeLogin(session).getRedirectedUrl()).isEqualTo("/");
+		// used up, as it would be by replaying it
+		assertThat(new HttpSessionRequestCache().getRequest(requestIn(session), new MockHttpServletResponse())).isNull();
+	}
+
+	@Test
+	void theMarkAReplayedPageIsLeftWithDoesNotMakeThePlansListingAnotherPage() throws Exception {
+		// Spring Security replays a page as page?continue, so that is what the address bar, the
+		// history and any bookmark hold after a login that ended on the listing
+		for (String query : new String[]{"continue", "continue=", ""}) {
+			MockHttpSession askedFor = new MockHttpSession();
+			askForWhileLoggedOut(askedFor, "/plans.html", query);
+			startLogin(askedFor, null);
+			assertThat(completeLogin(askedFor).getRedirectedUrl()).as("asked for ?%s", query).isEqualTo("/");
+
+			MockHttpSession startedFrom = new MockHttpSession();
+			startLogin(startedFrom, "/plans.html?" + query);
+			assertThat(completeLogin(startedFrom).getRedirectedUrl()).as("started from ?%s", query).isEqualTo("/");
+		}
+	}
+
+	@Test
+	void aLoginStartedFromThePlansListingIsNotSentToAPageAskedForEarlier() throws Exception {
+		MockHttpSession session = new MockHttpSession();
+		askForWhileLoggedOut(session, "/logs.html", null);
+		startLogin(session, "/plans.html");
+
+		assertThat(completeLogin(session).getRedirectedUrl()).isEqualTo("/");
+	}
+
+	@Test
+	void aPlansListingAskedForWithAViewOrFiltersIsReturnedToAsItWas() throws Exception {
+		MockHttpSession session = new MockHttpSession();
+		startLogin(session, "/plans.html?public=true");
+		assertThat(completeLogin(session).getRedirectedUrl()).isEqualTo("/plans.html?public=true");
+
+		askForWhileLoggedOut(session, "/plans.html", "family=FAPI2");
+		startLogin(session, null);
+		assertThat(completeLogin(session).getRedirectedUrl())
+			.isEqualTo("http://localhost/plans.html?family=FAPI2&continue");
+	}
+
+	@Test
+	void aLoginForcedByAskingForAnotherPageReturnsToIt() throws Exception {
+		MockHttpSession session = new MockHttpSession();
+		askForWhileLoggedOut(session, "/logs.html", null);
+		startLogin(session, null);
+
+		assertThat(completeLogin(session).getRedirectedUrl()).isEqualTo("http://localhost/logs.html?continue");
+	}
+
+	@Test
+	void thePageALoginWasStartedFromWinsOverOneAskedForEarlier() throws Exception {
+		MockHttpSession session = new MockHttpSession();
+		askForWhileLoggedOut(session, "/plans.html", null);
+		startLogin(session, PLAN_PAGE);
+
+		assertThat(completeLogin(session).getRedirectedUrl()).isEqualTo(PLAN_PAGE);
 	}
 
 	@Test
@@ -98,6 +173,20 @@ class LoginReturnTo_UnitTest {
 		new LoginReturnTo.RememberFilter().doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
 
 		assertThat(session.getAttribute(LoginReturnTo.SESSION_ATTRIBUTE)).isNull();
+	}
+
+	/** What the filter chain does with a page that needs a login: saves it, to be replayed afterwards. */
+	private static void askForWhileLoggedOut(MockHttpSession session, String page, String query) {
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", page);
+		request.setSession(session);
+		request.setQueryString(query);
+		new HttpSessionRequestCache().saveRequest(request, new MockHttpServletResponse());
+	}
+
+	private static MockHttpServletRequest requestIn(MockHttpSession session) {
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.setSession(session);
+		return request;
 	}
 
 	private static void startLogin(MockHttpSession session, String returnTo) throws Exception {
