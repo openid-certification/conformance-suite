@@ -209,16 +209,20 @@ public abstract class AbstractFAPI2SPFinalDCR extends AbstractFAPI2SPFinalServer
 	}
 
 	protected void addJwksToRequest() {
-		callAndStopOnFailure(AddJwksUriToDynamicRegistrationRequest.class, "RFC7591-2", "BrazilOBDCR-7.1-5");
+		call(condition(AddJwksUriToDynamicRegistrationRequest.class)
+			.onFail(Condition.ConditionResult.FAILURE)
+			.requirements("RFC7591-2")
+			.requirements(profileBehavior.dcrJwksUriRequirements()));
 	}
 
 	protected void setupJwksUri() {
 		// the jwks is hosted on the directory, we must use the url in the software statement
-		callAndStopOnFailure(ExtractJwksUriFromSoftwareStatement.class, "BrazilOBDCR-7.1-5");
+		callAndStopOnFailure(ExtractJwksUriFromSoftwareStatement.class, profileBehavior.dcrJwksUriRequirements());
 	}
 
 	protected void validateSsa() {
-		callAndContinueOnFailure(VerifyRedirectUriContainedInSoftwareStatement.class, Condition.ConditionResult.FAILURE, "BrazilOBDCR-7.1-6");
+		callAndContinueOnFailure(VerifyRedirectUriContainedInSoftwareStatement.class, Condition.ConditionResult.FAILURE,
+			profileBehavior.dcrRedirectUriInSsaRequirements());
 	}
 
 	protected void addSoftwareStatementToRegistrationRequest() {
@@ -228,9 +232,17 @@ public abstract class AbstractFAPI2SPFinalDCR extends AbstractFAPI2SPFinalServer
 	protected void callRegistrationEndpoint() {
 		call(sequence(CallDynamicRegistrationEndpointAndVerifySuccessfulResponse.class));
 
-		callAndContinueOnFailure(ClientManagementEndpointAndAccessTokenRequired.class, Condition.ConditionResult.FAILURE, "BrazilOBDCR-7.1", "RFC7592-2");
+		call(condition(ClientManagementEndpointAndAccessTokenRequired.class)
+			.onFail(Condition.ConditionResult.FAILURE)
+			.dontStopOnFailure()
+			.requirements("RFC7592-2")
+			.requirements(profileBehavior.dcrClientManagementRequirements()));
 
-		callAndContinueOnFailure(CheckScopesFromDynamicRegistrationEndpointContainRequiredScopes.class, Condition.ConditionResult.FAILURE, "BrazilOBDCR-7.1.1", "RFC7591-2", "RFC7591-3.2.1");
+		call(condition(CheckScopesFromDynamicRegistrationEndpointContainRequiredScopes.class)
+			.onFail(Condition.ConditionResult.FAILURE)
+			.dontStopOnFailure()
+			.requirements("RFC7591-2", "RFC7591-3.2.1")
+			.requirements(profileBehavior.dcrScopesRequirements()));
 
 		// The tests expect scope to be part of the 'client' object, but it may not be in the dcr response so copy across
 		callAndStopOnFailure(CopyScopeFromDynamicRegistrationTemplateToClientConfiguration.class);
@@ -268,7 +280,11 @@ public abstract class AbstractFAPI2SPFinalDCR extends AbstractFAPI2SPFinalServer
 	}
 
 	protected void deleteClient() {
-		callAndContinueOnFailure(UnregisterDynamicallyRegisteredClient.class, Condition.ConditionResult.FAILURE, "BrazilOBDCR-9.3.2-4", "RFC7592-2.3");
+		call(condition(UnregisterDynamicallyRegisteredClient.class)
+			.onFail(Condition.ConditionResult.FAILURE)
+			.dontStopOnFailure()
+			.requirements("RFC7592-2.3")
+			.requirements(profileBehavior.dcrClientDeletionRequirements()));
 		// when we just deregistered the client, so prevent cleanup from trying to do so again
 		JsonObject client = env.getObject("client");
 		client.remove("registration_client_uri");

@@ -232,6 +232,36 @@ public class OpenBankingBrazilProfileBehavior extends FAPI2ProfileBehavior {
 	}
 
 	@Override
+	public String[] dcrJwksUriRequirements() {
+		return new String[] { "BrazilOBDCR-7.1-5" };
+	}
+
+	@Override
+	public String[] dcrRedirectUriInSsaRequirements() {
+		return new String[] { "BrazilOBDCR-7.1-6" };
+	}
+
+	@Override
+	public String[] dcrRedirectUriRequiredRequirements() {
+		return new String[] { "BrazilOBDCR-7.1-6" };
+	}
+
+	@Override
+	public String[] dcrClientManagementRequirements() {
+		return new String[] { "BrazilOBDCR-7.1" };
+	}
+
+	@Override
+	public String[] dcrScopesRequirements() {
+		return new String[] { "BrazilOBDCR-7.1.1" };
+	}
+
+	@Override
+	public String[] dcrClientDeletionRequirements() {
+		return new String[] { "BrazilOBDCR-9.3.2-4" };
+	}
+
+	@Override
 	public ConditionSequence setTokenEndpointScopeForClientCredentials() {
 		if (module.scopeContains("payments")) {
 			return new AbstractConditionSequence() {

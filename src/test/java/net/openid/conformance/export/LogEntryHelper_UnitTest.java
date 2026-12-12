@@ -44,6 +44,20 @@ public class LogEntryHelper_UnitTest {
 	}
 
 	@Test
+	public void chileDcrRequirementLabelsUseConfluenceHeadingAnchors() {
+		LogEntryHelper helper = new LogEntryHelper(new Document(), new Gson());
+		String spec = "https://openfinancechile.atlassian.net/wiki/spaces/OFAC/pages/435749475/" +
+			"v1.0.1+-+Dynamic+Client+Registration#";
+
+		assertThat(helper.getRequirementLink("CMF-DCR-1"))
+			.isEqualTo(spec + "Descripci%C3%B3n-general");
+		assertThat(helper.getRequirementLink("CMF-DCR-5-3"))
+			.isEqualTo(spec + "Validaci%C3%B3n-del-Software-Statement-Assertion-(SSA)");
+		assertThat(helper.getRequirementLink("CMF-DCR-6"))
+			.isEqualTo(spec + "Atributos-m%C3%ADnimos-del-registro-de-cliente");
+	}
+
+	@Test
 	public void brazilCibaRequirementLabelsUseBeta2ConfluenceHeadingAnchors() {
 		LogEntryHelper helper = new LogEntryHelper(new Document(), new Gson());
 		String spec = "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/2092204111/" +

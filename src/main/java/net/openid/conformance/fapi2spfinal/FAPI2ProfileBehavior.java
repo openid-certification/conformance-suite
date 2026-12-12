@@ -177,6 +177,54 @@ public class FAPI2ProfileBehavior {
 	}
 
 	/**
+	 * Dynamic client registration: profile-specific requirement tags for extracting {@code jwks_uri}
+	 * from the software statement and sending it in the registration request.
+	 */
+	public String[] dcrJwksUriRequirements() {
+		return new String[0];
+	}
+
+	/**
+	 * Dynamic client registration: profile-specific requirement tags for validating that the
+	 * redirect URI is contained in the software statement.
+	 */
+	public String[] dcrRedirectUriInSsaRequirements() {
+		return new String[0];
+	}
+
+	/**
+	 * Dynamic client registration: profile-specific requirement tags for requiring
+	 * {@code redirect_uris} in the registration request.
+	 */
+	public String[] dcrRedirectUriRequiredRequirements() {
+		return new String[0];
+	}
+
+	/**
+	 * Dynamic client registration: profile-specific requirement tags for requiring RFC 7592 client
+	 * management endpoint and registration access token support.
+	 */
+	public String[] dcrClientManagementRequirements() {
+		return new String[0];
+	}
+
+	/**
+	 * Dynamic client registration: profile-specific requirement tags for validating granted scopes
+	 * in the dynamic registration response.
+	 */
+	public String[] dcrScopesRequirements() {
+		return new String[0];
+	}
+
+	/**
+	 * Dynamic client registration: profile-specific requirement tags for client deletion via the
+	 * client configuration endpoint.
+	 */
+	public String[] dcrClientDeletionRequirements() {
+		return new String[0];
+	}
+
+	/**
 	 * Set up the resource endpoint. Default calls GetResourceEndpointConfiguration
 	 * and the resource configuration sequence.
 	 */

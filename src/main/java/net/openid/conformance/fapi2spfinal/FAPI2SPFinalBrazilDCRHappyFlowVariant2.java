@@ -22,7 +22,11 @@ public class FAPI2SPFinalBrazilDCRHappyFlowVariant2 extends AbstractFAPI2SPFinal
 
 		super.callRegistrationEndpoint();
 
-		callAndContinueOnFailure(CheckScopesFromDynamicRegistrationEndpointDoNotExceedRequestedScopes.class, Condition.ConditionResult.FAILURE, "BrazilOBDCR-7.1.1", "RFC7591-2", "RFC7591-3.2.1");
+		call(condition(CheckScopesFromDynamicRegistrationEndpointDoNotExceedRequestedScopes.class)
+			.onFail(Condition.ConditionResult.FAILURE)
+			.dontStopOnFailure()
+			.requirements("RFC7591-2", "RFC7591-3.2.1")
+			.requirements(profileBehavior.dcrScopesRequirements()));
 
 	}
 }

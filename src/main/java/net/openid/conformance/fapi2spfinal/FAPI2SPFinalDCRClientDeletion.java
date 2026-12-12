@@ -38,7 +38,11 @@ public class FAPI2SPFinalDCRClientDeletion extends AbstractFAPI2SPFinalDCR {
 
 	protected void deleteClientAndVerifyConfigurationEndpointFails() {
 		eventLog.startBlock("Deleting client then expecting GET / DELETE on configuration endpoint to fail");
-		callAndContinueOnFailure(UnregisterDynamicallyRegisteredClient.class, Condition.ConditionResult.FAILURE, "BrazilOBDCR-9.3.2-4", "RFC7592-2.3");
+		call(condition(UnregisterDynamicallyRegisteredClient.class)
+			.onFail(Condition.ConditionResult.FAILURE)
+			.dontStopOnFailure()
+			.requirements("RFC7592-2.3")
+			.requirements(profileBehavior.dcrClientDeletionRequirements()));
 
 		callAndStopOnFailure(CallClientConfigurationEndpoint.class, "OIDCD-4.2");
 
@@ -49,7 +53,11 @@ public class FAPI2SPFinalDCRClientDeletion extends AbstractFAPI2SPFinalDCR {
 
 		call(exec().unmapKey("endpoint_response"));
 
-		callAndContinueOnFailure(UnregisterDynamicallyRegisteredClientExpectingFailure.class, Condition.ConditionResult.FAILURE, "BrazilOBDCR-9.3.2-4", "RFC7592-2.3");
+		call(condition(UnregisterDynamicallyRegisteredClientExpectingFailure.class)
+			.onFail(Condition.ConditionResult.FAILURE)
+			.dontStopOnFailure()
+			.requirements("RFC7592-2.3")
+			.requirements(profileBehavior.dcrClientDeletionRequirements()));
 
 		// we already deregistered the client, so prevent cleanup from trying to do so again
 		JsonObject client = env.getObject("client");

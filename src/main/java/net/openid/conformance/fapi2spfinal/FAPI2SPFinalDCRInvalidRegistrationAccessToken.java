@@ -33,7 +33,11 @@ public class FAPI2SPFinalDCRInvalidRegistrationAccessToken extends AbstractFAPI2
 
 		call(exec().unmapKey("endpoint_response"));
 
-		callAndContinueOnFailure(UnregisterDynamicallyRegisteredClientExpectingFailure.class, Condition.ConditionResult.FAILURE, "BrazilOBDCR-9.3.2-4", "RFC7592-2.3");
+		call(condition(UnregisterDynamicallyRegisteredClientExpectingFailure.class)
+			.onFail(Condition.ConditionResult.FAILURE)
+			.dontStopOnFailure()
+			.requirements("RFC7592-2.3")
+			.requirements(profileBehavior.dcrClientDeletionRequirements()));
 
 		env.putString("client", "registration_access_token", accessToken);
 

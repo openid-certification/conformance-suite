@@ -30,7 +30,7 @@ import net.openid.conformance.condition.client.FAPIBrazilCheckDiscEndpointAcrVal
 import net.openid.conformance.condition.client.FAPIBrazilCibaCheckTokenDeliveryModesSupportedOnlyPing;
 import net.openid.conformance.condition.client.FAPIBrazilCibaCheckUserCodeParameterNotSupported;
 import net.openid.conformance.condition.client.FAPIBrazilCreatePaymentConsentRequest;
-import net.openid.conformance.condition.client.FAPIBrazilExtractJwksUriFromSoftwareStatement;
+import net.openid.conformance.condition.client.ExtractJwksUriFromSoftwareStatement;
 import net.openid.conformance.condition.client.FAPIBrazilOpenBankingCheckDiscEndpointAcrValuesSupported;
 import net.openid.conformance.condition.client.FAPIBrazilOpenBankingCreateConsentRequest;
 import net.openid.conformance.condition.client.FAPIBrazilSignPaymentConsentRequest;
@@ -182,7 +182,7 @@ public class OpenBankingBrazilCibaServerProfileBehavior_UnitTest {
 			GeneratePS256ClientJWKsWithKeyID.class,
 			GenerateMTLSCertificateFromJWKs.class);
 		assertThat(keyPublication).containsExactly(
-			FAPIBrazilExtractJwksUriFromSoftwareStatement.class,
+			ExtractJwksUriFromSoftwareStatement.class,
 			AddJwksUriToDynamicRegistrationRequest.class,
 			FAPIBrazilAddSoftwareStatementRedirectUrisToDynamicRegistrationRequest.class,
 			AddSoftwareStatementToDynamicRegistrationRequest.class);

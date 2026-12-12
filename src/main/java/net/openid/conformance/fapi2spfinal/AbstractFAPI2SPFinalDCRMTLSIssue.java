@@ -77,7 +77,11 @@ public abstract class AbstractFAPI2SPFinalDCRMTLSIssue extends AbstractFAPI2SPFi
 		}
 
 
-		callAndContinueOnFailure(UnregisterDynamicallyRegisteredClientExpectingFailure.class, Condition.ConditionResult.FAILURE, "BrazilOBDCR-9.3.2-4", "RFC7592-2.3");
+		call(condition(UnregisterDynamicallyRegisteredClientExpectingFailure.class)
+			.onFail(Condition.ConditionResult.FAILURE)
+			.dontStopOnFailure()
+			.requirements("RFC7592-2.3")
+			.requirements(profileBehavior.dcrClientDeletionRequirements()));
 
 		env.unmapKey("mutual_tls_authentication");
 

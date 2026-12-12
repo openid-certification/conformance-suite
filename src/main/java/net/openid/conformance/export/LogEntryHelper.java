@@ -188,6 +188,11 @@ public class LogEntryHelper {
 			brazilFapi22 + "6.2.-Signing-algorithm-considerations");
 		specSectionLinks.put("BrazilOB22-6.3",
 			brazilFapi22 + "6.3.-Encryption-algorithm-considerations");
+
+		String cmfDcr = specLinks.get("CMF-DCR-");
+		specSectionLinks.put("CMF-DCR-1", cmfDcr + "Descripci%C3%B3n-general");
+		specSectionLinks.put("CMF-DCR-5", cmfDcr + "Validaci%C3%B3n-del-Software-Statement-Assertion-(SSA)");
+		specSectionLinks.put("CMF-DCR-6", cmfDcr + "Atributos-m%C3%ADnimos-del-registro-de-cliente");
 	}
 
 	/**

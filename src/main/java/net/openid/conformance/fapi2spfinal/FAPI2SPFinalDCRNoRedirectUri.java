@@ -23,7 +23,8 @@ public class FAPI2SPFinalDCRNoRedirectUri extends AbstractFAPI2SPFinalDCR {
 
 	@Override
 	protected void callRegistrationEndpoint() {
-		callAndStopOnFailure(RemoveRedirectUrisFromDynamicClientRegistrationEndpointRequest.class, "BrazilOBDCR-7.1-6");
+		callAndStopOnFailure(RemoveRedirectUrisFromDynamicClientRegistrationEndpointRequest.class,
+			profileBehavior.dcrRedirectUriRequiredRequirements());
 
 		callAndStopOnFailure(CallDynamicRegistrationEndpoint.class);
 

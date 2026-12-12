@@ -48,6 +48,26 @@ public class OpenBankingChileProfileBehavior extends FAPI2ProfileBehavior {
 		return DynamicRegistrationRequestSteps::new;
 	}
 
+	@Override
+	public String[] dcrJwksUriRequirements() {
+		return new String[] { "CMF-DCR-5-3", "CMF-DCR-6" };
+	}
+
+	@Override
+	public String[] dcrRedirectUriInSsaRequirements() {
+		return new String[] { "CMF-DCR-5-3" };
+	}
+
+	@Override
+	public String[] dcrRedirectUriRequiredRequirements() {
+		return new String[] { "CMF-DCR-6" };
+	}
+
+	@Override
+	public String[] dcrClientManagementRequirements() {
+		return new String[] { "CMF-DCR-1" };
+	}
+
 	public static class DirectoryConfigurationSteps extends AbstractConditionSequence {
 		@Override
 		public void evaluate() {
