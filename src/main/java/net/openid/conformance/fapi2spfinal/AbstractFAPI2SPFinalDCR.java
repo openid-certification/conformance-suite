@@ -30,7 +30,7 @@ import net.openid.conformance.condition.client.ExtractAccessTokenFromTokenRespon
 import net.openid.conformance.condition.client.ExtractClientNameFromStoredConfig;
 import net.openid.conformance.condition.client.ExtractJWKSDirectFromClientConfiguration;
 import net.openid.conformance.condition.client.ExtractMTLSCertificatesFromConfiguration;
-import net.openid.conformance.condition.client.FAPIBrazilExtractJwksUriFromSoftwareStatement;
+import net.openid.conformance.condition.client.ExtractJwksUriFromSoftwareStatement;
 import net.openid.conformance.condition.client.VerifyRedirectUriContainedInSoftwareStatement;
 import net.openid.conformance.condition.client.GetDynamicServerConfiguration;
 import net.openid.conformance.condition.client.GetOauthDynamicServerConfiguration;
@@ -214,7 +214,7 @@ public abstract class AbstractFAPI2SPFinalDCR extends AbstractFAPI2SPFinalServer
 
 	protected void setupJwksUri() {
 		// the jwks is hosted on the directory, we must use the url in the software statement
-		callAndStopOnFailure(FAPIBrazilExtractJwksUriFromSoftwareStatement.class, "BrazilOBDCR-7.1-5");
+		callAndStopOnFailure(ExtractJwksUriFromSoftwareStatement.class, "BrazilOBDCR-7.1-5");
 	}
 
 	protected void validateSsa() {

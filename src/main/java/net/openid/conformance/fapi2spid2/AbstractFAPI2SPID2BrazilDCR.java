@@ -35,7 +35,7 @@ import net.openid.conformance.condition.client.ExtractJWKSDirectFromClientConfig
 import net.openid.conformance.condition.client.ExtractMTLSCertificatesFromConfiguration;
 import net.openid.conformance.condition.client.FAPIBrazilCallDirectorySoftwareStatementEndpointWithBearerToken;
 import net.openid.conformance.condition.client.FAPIBrazilExtractClientMTLSCertificateSubject;
-import net.openid.conformance.condition.client.FAPIBrazilExtractJwksUriFromSoftwareStatement;
+import net.openid.conformance.condition.client.ExtractJwksUriFromSoftwareStatement;
 import net.openid.conformance.condition.client.FAPIBrazilOpenBankingCheckDirectoryApiBase;
 import net.openid.conformance.condition.client.FAPIBrazilOpenBankingCheckDirectoryDiscoveryUrl;
 import net.openid.conformance.condition.client.VerifyRedirectUriContainedInSoftwareStatement;
@@ -168,7 +168,7 @@ public abstract class AbstractFAPI2SPID2BrazilDCR extends AbstractFAPI2SPID2Serv
 
 	protected void setupJwksUri() {
 		// the jwks is hosted on the directory, we must use the url in the software statement
-		callAndStopOnFailure(FAPIBrazilExtractJwksUriFromSoftwareStatement.class, "BrazilOBDCR-7.1-5");
+		callAndStopOnFailure(ExtractJwksUriFromSoftwareStatement.class, "BrazilOBDCR-7.1-5");
 	}
 
 	protected void validateSsa() {

@@ -9,7 +9,7 @@ import net.openid.conformance.testmodule.Environment;
 
 import java.util.Map;
 
-public class FAPIBrazilAddValuesFromSoftwareStatementToDynamicRegistrationRequest extends AbstractCondition {
+public class AddValuesFromSoftwareStatementToDynamicRegistrationRequest extends AbstractCondition {
 
 	@Override
 	@PreEnvironment(required = { "dynamic_registration_request", "software_statement_assertion" })

@@ -5,7 +5,7 @@ import net.openid.conformance.condition.client.CallDynamicRegistrationEndpoint;
 import net.openid.conformance.condition.client.CheckDynamicRegistrationEndpointReturnedError;
 import net.openid.conformance.condition.client.EnsureContentTypeJson;
 import net.openid.conformance.condition.client.EnsureHttpStatusCodeIs400;
-import net.openid.conformance.condition.client.FAPIBrazilAddValuesFromSoftwareStatementToDynamicRegistrationRequest;
+import net.openid.conformance.condition.client.AddValuesFromSoftwareStatementToDynamicRegistrationRequest;
 import net.openid.conformance.testmodule.PublishTestModule;
 
 @PublishTestModule(
@@ -18,7 +18,7 @@ public class FAPI2SPFinalDCRNoSoftwareStatement extends AbstractFAPI2SPFinalDCR 
 
 	@Override
 	protected void addSoftwareStatementToRegistrationRequest() {
-		callAndStopOnFailure(FAPIBrazilAddValuesFromSoftwareStatementToDynamicRegistrationRequest.class);
+		callAndStopOnFailure(AddValuesFromSoftwareStatementToDynamicRegistrationRequest.class);
 	}
 
 	@Override
