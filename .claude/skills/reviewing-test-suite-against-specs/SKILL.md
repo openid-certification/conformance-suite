@@ -62,7 +62,7 @@ Subagent line numbers are unreliable even when the brief tells them to grep: in 
 
 ## Step 5 — Report, publish, remember
 
-Follow `report-contract.md`: verdict first, the three questions answered in one line each, then *conformant implementations fail* (wrong tests), *non-conformant implementations pass* (missing checks), missing-test tables with feasibility, anchor table, infrastructure, **questions for the WG**, suggested order. Publish as an HTML artifact: start from `report-template.html` in this directory (it carries the page structure, the section anchors and a light/dark stylesheet shared by every family's report) and fill its placeholders; load `artifact-design` first, and keep the template's tokens rather than restyling, so sibling reports look alike. Save a `project` memory note with the verdict and blocker list, linked to sibling reviews.
+Follow `report-contract.md`, which owns the section order. Its two rules: problems and clean results never share a section, and every finding carries an id and a suggested action. Publish as an HTML artifact: start from `report-template.html` in this directory (it carries the page structure, the section anchors and a light/dark stylesheet shared by every family's report) and fill its placeholders; load `artifact-design` first, and keep the template's tokens rather than restyling, so sibling reports look alike. Save a `project` memory note with the verdict and blocker list, linked to sibling reviews.
 
 ## Common mistakes
 
@@ -79,6 +79,11 @@ Follow `report-contract.md`: verdict first, the three questions answered in one 
 | Treating a skip as harmless | A skip that lets a mandatory behaviour go unexercised under the selected profile is a certification gap (AGENTS.md, "Skips vs failures") |
 | Proposing a fix that was already rejected | Check "Deliberate non-features" in AGENTS.md before suggesting it |
 | Reporting subagent line numbers unverified | Step 4 |
+| Burying "checked, fine" notes among the findings | Problem sections hold only problems; clean results go in the report's last section |
+| A finding with no action, or several bundled as "smaller points" | One id, one action each; if the action is "none" it is not a finding |
+| Calling a behaviour undocumented or unenforced without reading the family's openid.net testing page | Step 1 fetches it; quote what it says before alleging a gap in documentation or programme process |
+| Listing a tag as a wrong anchor when it lands on relevant text | That is a disputed reading (a wrong-test or missing-check finding), not an anchor error |
+| Proposing a test the profile itself rules out | Read the profile's notes on what the harness does not require before proposing one |
 | Grading a MUST as WARNING because "the check exists" | Severity must match clause strength; a WARNING is a pass at certification |
 | "Missing" list without feasibility | Say which need a real trigger, multi-tenant setup, or a WG decision |
 | Trusting a green pipeline as coverage | Build the module × variant matrix; check what the untested report strips |
