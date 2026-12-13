@@ -573,6 +573,47 @@ local_test:
       - mongo/data/mongodb-dump.gz
       - "*.zip"
 
+# The Chile Open Finance DCR pairing runs on a local suite rather than a review app: the CMF
+# Directorio allows one redirect URI per software statement, so the suite must always be
+# https://chile-dcr.localtest:8443, the host registered there.
+chile_dcr_test:
+  stage: test
+  rules:
+    - if: $CI_COMMIT_BRANCH == "demo"
+      when: manual
+      allow_failure: true
+    - if: $CI_COMMIT_BRANCH
+      when: on_success
+  interruptible: true
+  image: docker:27.3.1
+  services:
+    - docker:dind
+  needs: ["build"]
+  variables:
+    SUITE_HOST: chile-dcr.localtest
+  script:
+    - apk add docker-compose git openssh-client
+    - eval $(ssh-agent -s)
+    - echo "$SSH_PRIVATE_KEY" | ssh-add -
+    # Under the project directory, which the docker:dind daemon can bind-mount into chile-dcr-test.
+    - GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=no" git clone --depth 1 git@gitlab.com:openid/conformance-suite-private.git $CI_PROJECT_DIR/tmp/conformance-suite-private
+    - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml pull mongodb oidcc-provider
+    - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml build --pull nginx server chile-dcr-test
+    - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml up --detach nginx
+    - sleep 5
+    - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml run chile-dcr-test
+  after_script:
+    - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml logs --tail="all" server > $CI_PROJECT_DIR/server-log.txt
+    - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml exec -T mongodb mongodump --db=test_suite --archive=/data/db/mongodb-dump.gz --gzip
+    - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml down
+  artifacts:
+    access: developer
+    when: always
+    paths:
+      - server-log.txt
+      - mongo/data/mongodb-dump.gz
+      - "*.zip"
+
 security_test:
   stage: test
   rules:

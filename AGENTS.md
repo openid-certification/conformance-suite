@@ -87,6 +87,8 @@ Use `scripts/run-integration-tests.sh`, which handles building, server lifecycle
 Available options (passed through to `.gitlab-ci/run-tests.sh`):
 `--client-tests`, `--oidcc-tests`, `--fapi-tests`, `--ciba-tests`, `--local-provider-tests`, `--panva-tests`, `--ekyc-tests`, `--authzen-tests`, `--federation-tests`, `--ssf-tests`, `--vc-tests`
 
+`--chile-dcr-tests` is the exception: the CMF Directorio software statement it uses registers a single redirect URI on `https://chile-dcr.localtest:8443`, so it only passes against the docker-compose suite started with `SUITE_HOST=chile-dcr.localtest`. Run it through the `chile-dcr-test` service in `docker-compose-localtest.yml`, not this script.
+
 ```bash
 # List numbered plans to find the right --rerun number (no build/server needed)
 .gitlab-ci/run-tests.sh --vc-tests --list

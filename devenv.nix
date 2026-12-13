@@ -37,7 +37,7 @@ in
     if [ ! -f "$MKCERT_DIR/fullchain.pem" ]; then
       echo "creating cert chain"
 
-      mkcert -cert-file "$MKCERT_DIR/cert.pem" -key-file "$MKCERT_DIR/key.pem" "localhost.emobix.co.uk"
+      mkcert -cert-file "$MKCERT_DIR/cert.pem" -key-file "$MKCERT_DIR/key.pem" "localhost.emobix.co.uk" "chile-dcr.localtest" "localhost.openid.net"
 
       cat "$MKCERT_DIR/cert.pem" "$(mkcert -CAROOT)/rootCA.pem" > "$MKCERT_DIR/fullchain.pem"
 
@@ -55,6 +55,8 @@ in
   dotenv.enable = true;
 
   hosts."localhost.emobix.co.uk" = "127.0.0.1";
+  hosts."chile-dcr.localtest" = "127.0.0.1";
+  hosts."localhost.openid.net" = "127.0.0.1";
 
   # todo integrate the building, starting conformance and running the CI tests
   enterTest = ''
@@ -62,7 +64,7 @@ in
 
   processes = {
     ngrok = {
-      exec = "${pkgs.ngrok}/bin/ngrok http https://localhost.emobix.co.uk:8443 --log stdout";
+      exec = "${pkgs.ngrok}/bin/ngrok http https://localhost.openid.net:8443 --log stdout";
     };
   };
 
@@ -83,7 +85,7 @@ in
 
             server {
                 listen 8443 ssl;
-                server_name localhost.emobix.co.uk;
+                server_name localhost.emobix.co.uk localhost.openid.net chile-dcr.localtest;
                 ssl_verify_client   off;
                 client_header_buffer_size 32k;
                 large_client_header_buffers 4 32k;
@@ -98,9 +100,9 @@ in
                     # Default to 8443 for direct connections; when proxied (e.g. via ngrok),
                     # use the forwarded port or default to 443 (standard HTTPS)
                     set $fwd_port 8443;
-                    if ($host != "localhost.emobix.co.uk") {
-                        set $fwd_port 443;
-                    }
+                    if ($host !~ "^(localhost\.emobix\.co\.uk|localhost\.openid\.net|chile-dcr\.localtest)$") {
+						set $fwd_port 443;
+					}
                     proxy_set_header X-Forwarded-Port $fwd_port;
                     proxy_set_header X-Forwarded-Uri $request_uri;
                     proxy_set_header X-Ssl-Cipher $ssl_cipher;
@@ -117,7 +119,7 @@ in
             }
             server {
                 listen 8444 ssl;
-                server_name localhost.emobix.co.uk;
+                server_name localhost.emobix.co.uk localhost.openid.net chile-dcr.localtest;
                 ssl_verify_client   optional_no_ca;
                 client_header_buffer_size 32k;
                 large_client_header_buffers 4 32k;

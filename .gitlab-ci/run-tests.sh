@@ -781,6 +781,15 @@ makeEkycTests() {
 
 }
 
+makeChileDcrTests() {
+    # FAPI2 Chile Open Finance DCR, op against rp. The OP test obtains its software statement from the CMF Directorio
+    # sandbox; the configs, which hold the directory client secret, are in conformance-suite-private. The software
+    # statement holds a single redirect URI, https://chile-dcr.localtest:8443/test/a/oidf-chile-dcr/callback, so these
+    # plans only pass against a suite whose base_url is that host: the chile-dcr-test service in
+    # docker-compose-localtest.yml.
+    TESTS="${TESTS} fapi2-message-signing-final-chile-dcr-client-test-plan[fapi_client_type=oidc]:fapi2-security-profile-final-client-brazildcr-happypath-test{fapi2-message-signing-final-chile-dcr-test-plan[openid=openid_connect]:fapi2-security-profile-final-dcr-happy-flow}cmf-dcr/chile-dcr-op.json cmf-dcr/chile-dcr-rp.json"
+}
+
 makeFederationTests() {
     # OP vs RP tests
     TESTS="${TESTS} openid-federation-entity-joined-to-test-federation-rp-test-plan[server_metadata=discovery][client_registration=automatic]:openid-federation-client-test{ \
@@ -1127,6 +1136,14 @@ elif [ "$SUITE_ARG" = "--federation-tests" ]; then
     TESTS="${TESTS} --show-untested-test-modules federation"
     TESTS="${TESTS} --export-dir ${SUITE_DIR}"
     TESTS="${TESTS} --no-parallel" # federation tests are fast (~2m); serialize to reduce peak concurrent plans
+elif [ "$SUITE_ARG" = "--chile-dcr-tests" ]; then
+    echo "Run Chile DCR tests"
+    makeChileDcrTests
+    EXPECTED_FAILURES_FILE="${SUITE_DIR}/.gitlab-ci/expected-failures-chile-dcr.json"
+    EXPECTED_SKIPS_FILE="${SUITE_DIR}/.gitlab-ci/expected-skips-chile-dcr.json"
+    TESTS="${TESTS} --expected-failures-file ${EXPECTED_FAILURES_FILE}"
+    TESTS="${TESTS} --expected-skips-file ${EXPECTED_SKIPS_FILE}"
+    TESTS="${TESTS} --export-dir ${SUITE_DIR}"
 elif [ "$SUITE_ARG" = "--local-provider-tests" ]; then
     echo "Run local provider tests"
     makeLocalProviderTests
@@ -1167,7 +1184,7 @@ elif [ "$SUITE_ARG" = "--security-tests" ]; then
     python3 "${SUITE_DIR}/scripts/run-security-tests.py"
     exit $?
 else
-    echo "Syntax: run-tests.sh [--client-tests|--oidcc-tests|--fapi-tests|--ciba-tests|--local-provider-tests|--panva-tests|--ekyc-tests|--authzen-tests|--federation-tests|--ssf-tests|--vc-tests|--security-tests] [--rerun N|N:M|N,M,...]"
+    echo "Syntax: run-tests.sh [--client-tests|--oidcc-tests|--fapi-tests|--ciba-tests|--local-provider-tests|--chile-dcr-tests|--panva-tests|--ekyc-tests|--authzen-tests|--federation-tests|--ssf-tests|--vc-tests|--security-tests] [--rerun N|N:M|N,M,...]"
     exit 1
 fi
 
