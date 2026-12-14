@@ -151,6 +151,9 @@ public class EntityUtils {
 		if (a == null || b == null) {
 			return false;
 		}
+		if (a.isJsonNull() || b.isJsonNull()) {
+			return a.isJsonNull() && b.isJsonNull();
+		}
 		if (a.isJsonPrimitive() && b.isJsonPrimitive()) {
 			return a.equals(b);
 		}
