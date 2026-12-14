@@ -319,6 +319,22 @@
         }
       ]
     },
+    "openid-caep-interoperability-profile-1_0-01": {
+      "link_url": "https://openid.net/specs/openid-caep-interoperability-profile-1_0-01.html",
+      "prefixes": [
+        "CAEPIOP-"
+      ],
+      "versions": [
+        {
+          "fetched": "2026-12-14",
+          "file": "openid/openid-caep-interoperability-profile-1_0-01.txt",
+          "role": "linked",
+          "sha256": "f311e9472693580452a61e33d41a7fc257c70f4b9bdc64065d1d05897dd8ebee",
+          "source_format": "txt",
+          "source_url": "https://openid.net/specs/openid-caep-interoperability-profile-1_0-01.txt"
+        }
+      ]
+    },
     "openid-client-initiated-backchannel-authentication-core-1_0": {
       "link_url": "https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html",
       "prefixes": [
@@ -1184,7 +1200,6 @@
     "BrazilOB22-": "third-party specification; redistribution rights not confirmed (#1957 first import is IETF+OIDF only)",
     "BrazilOBDCR-": "third-party specification; redistribution rights not confirmed (#1957 first import is IETF+OIDF only)",
     "BrazilOPIN-": "third-party specification; redistribution rights not confirmed (#1957 first import is IETF+OIDF only)",
-    "CAEPIOP-": "OIDF working copy at a mutable URL; no published source sibling",
     "CBUAE": "third-party specification; redistribution rights not confirmed (#1957 first import is IETF+OIDF only)",
     "CDR-": "third-party specification; redistribution rights not confirmed (#1957 first import is IETF+OIDF only)",
     "CID-CIBA-": "third-party specification; redistribution rights not confirmed (#1957 first import is IETF+OIDF only)",
