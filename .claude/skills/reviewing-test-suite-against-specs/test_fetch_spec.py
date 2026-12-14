@@ -110,5 +110,83 @@ class HtmlToTextTest(unittest.TestCase):
                          headings_of(fs.html_to_text(self.LEADING_CONTENT + toc + self.V3_HEADING)))
 
 
+class TagUsesTest(unittest.TestCase):
+    def test_section_tag(self):
+        self.assertEqual([("8.1.1", None)], fs.tag_uses("OIDSSF", 'call(X.class, "OIDSSF-8.1.1");'))
+
+    def test_item_suffix_is_kept_apart_from_its_section(self):
+        source = '"FAPI2-SP-FINAL-5.3.3.1-5", "FAPI2-SP-FINAL-5.3.3.1", "FAPI2-SP-FINAL-5.2.1-3.2"'
+        self.assertEqual([("5.3.3.1", "5"), ("5.3.3.1", None), ("5.2.1", "3.2")],
+                         fs.tag_uses("FAPI2-SP-FINAL", source))
+
+    def test_item_on_a_section_without_a_dot(self):
+        self.assertEqual([("3", "3")], fs.tag_uses("PAR", '"PAR-3-3"'))
+
+    def test_longer_prefix_and_fragment_style_tags_are_not_matched(self):
+        source = '"FAPI2-SP-FINAL-5.1", "FAPI2-SP-5.3.3.1-2.5.1", "FAPI2-SPX-5.2"'
+        self.assertEqual([], fs.tag_uses("FAPI2-SP", source))
+
+    def test_prefix_as_count_tags_prints_it(self):
+        source = '"PAR-3-3", "PAR-2.1"'
+        (prefix,) = fs.tags_by_prefix(["PAR-"], source)
+        self.assertEqual([("3", "3"), ("2.1", None)], fs.tag_uses(prefix, source))
+
+
+class TagsByPrefixTest(unittest.TestCase):
+    PREFIXES = ["PAR-", "HAIP-", "ISO18013-5-", "ISO18013-7-", "KSA", "KSA-OF-1", "OID4VCI-1FINALA-"]
+
+    def test_registered_prefixes_are_read_from_spec_links(self):
+        source = 'specLinks.put("PAR-", "https://x#section-");\n\t\tspecLinks.put("KSA", "https://y");'
+        self.assertEqual(["PAR-", "KSA"], fs.registered_prefixes(source))
+
+    def test_item_on_a_dotless_section_stays_with_its_prefix(self):
+        self.assertEqual({"PAR-": ["PAR-3-3"], "HAIP-": ["HAIP-5-5"]},
+                         fs.tags_by_prefix(self.PREFIXES, 'x("PAR-3-3", "HAIP-5-5")'))
+
+    def test_prefix_ending_in_a_number_is_not_split(self):
+        self.assertEqual({"ISO18013-5-": ["ISO18013-5-8.3", "ISO18013-5-9.1.2-4"]},
+                         fs.tags_by_prefix(self.PREFIXES, '"ISO18013-5-8.3", "ISO18013-5-9.1.2-4"'))
+
+    def test_longest_prefix_wins(self):
+        self.assertEqual({"KSA-OF-1": ["KSA-OF-1-5.2"], "KSA": ["KSA-3.1"]},
+                         fs.tags_by_prefix(self.PREFIXES, '"KSA-OF-1-5.2", "KSA-3.1"'))
+
+    def test_appendix_tags_are_counted(self):
+        self.assertEqual({"OID4VCI-1FINALA-": ["OID4VCI-1FINALA-F.1"]},
+                         fs.tags_by_prefix(self.PREFIXES, '"OID4VCI-1FINALA-F.1"'))
+
+    def test_registered_key_that_is_a_whole_tag(self):
+        self.assertEqual({"KSA": ["KSA"], "KSA-OF-1": ["KSA-OF-1"]},
+                         fs.tags_by_prefix(self.PREFIXES, 'x("KSA", "KSA-OF-1")'))
+
+    def test_named_fragment(self):
+        self.assertEqual({"CDR-": ["CDR-request-object", "CDR-http-headers"]},
+                         fs.tags_by_prefix(["CDR-"], '"CDR-request-object", "CDR-http-headers"'))
+
+    def test_profile_names_are_not_tags(self):
+        source = '@PublishTestModule(profile = "FAPI-CIBA-ID1")\n\tcertProfile = "KSA-OB";'
+        self.assertEqual({}, fs.tags_by_prefix(["FAPI-CIBA-", "KSA"], source))
+
+    def test_other_strings_are_not_tags(self):
+        source = '"HAIP-", "KSAx", "FOO-1.2", "PAR- endpoint", "PAR-/x"'
+        self.assertEqual({}, fs.tags_by_prefix(self.PREFIXES, source))
+
+
+class DirectoryArgumentsTest(unittest.TestCase):
+    def test_overlapping_directories_read_each_file_once(self):
+        with tempfile.TemporaryDirectory() as outer:
+            inner = os.path.join(outer, "conditions")
+            os.mkdir(inner)
+            with open(os.path.join(inner, "A.java"), "w", encoding="utf-8") as f:
+                f.write('"PAR-2.1"')
+            self.assertEqual(['"PAR-2.1"'], list(fs.java_sources(outer, inner, inner + os.sep)))
+
+    def test_missing_directory_is_an_error_naming_it(self):
+        with tempfile.TemporaryDirectory() as real:
+            with self.assertRaises(SystemExit) as raised:
+                fs.cmd_count_tags([real, os.path.join(real, "no-such-dir")])
+        self.assertIn("no-such-dir", str(raised.exception.code))
+
+
 if __name__ == "__main__":
     unittest.main()
