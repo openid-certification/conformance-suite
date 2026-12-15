@@ -1,5 +1,6 @@
 package net.openid.conformance.fapi2spfinal;
 
+import net.openid.conformance.condition.Condition;
 import net.openid.conformance.condition.client.AddApplicationTypeWebToDynamicRegistrationRequest;
 import net.openid.conformance.condition.client.AddAuthorizationCodeGrantTypeToDynamicRegistrationRequest;
 import net.openid.conformance.condition.client.AddClientNameToDynamicRegistrationRequest;
@@ -7,6 +8,8 @@ import net.openid.conformance.condition.client.AddContactsToDynamicRegistrationR
 import net.openid.conformance.condition.client.AddFormBasedClientSecretToRequest;
 import net.openid.conformance.condition.client.AddRefreshTokenGrantTypeToDynamicRegistrationRequest;
 import net.openid.conformance.condition.client.AddScopeToDynamicRegistrationRequest;
+import net.openid.conformance.condition.client.BuildRequestObjectByReferenceRedirectToAuthorizationEndpointWithoutDuplicates;
+import net.openid.conformance.condition.client.BuildRequestObjectByReferenceRedirectToAuthorizationEndpointWithoutDuplicatesReorderedParams;
 import net.openid.conformance.condition.client.CMFChileCallDirectorySoftwareStatementEndpointWithBearerToken;
 import net.openid.conformance.condition.client.ExtractClientMTLSCertificateSubjectDn;
 import net.openid.conformance.condition.client.ExtractDirectoryClientSecret;
@@ -18,14 +21,27 @@ import java.util.function.Supplier;
 
 /**
  * Profile behavior for Chile Open Finance.
- * Differs from plain FAPI in requiring mTLS everywhere, and in obtaining the software statement for
- * dynamic client registration from the CMF Directorio.
+ * Differs from plain FAPI in requiring mTLS everywhere, in sending only client_id and request_uri to the
+ * authorization endpoint after PAR, and in obtaining the software statement for dynamic client
+ * registration from the CMF Directorio.
  */
 public class OpenBankingChileProfileBehavior extends FAPI2ProfileBehavior {
 
 	@Override
 	public boolean requiresMtlsEverywhere() {
 		return true;
+	}
+
+	/**
+	 * FAPI2-SP-FINAL-5.3.3.2-6: after PAR the client sends only client_id and request_uri to the
+	 * authorization endpoint, so response_type, scope and redirect_uri are not repeated outside the
+	 * request object.
+	 */
+	@Override
+	public Class<? extends Condition> getBuildRequestObjectByReferenceRedirectCondition(boolean reorderParameters) {
+		return reorderParameters
+			? BuildRequestObjectByReferenceRedirectToAuthorizationEndpointWithoutDuplicatesReorderedParams.class
+			: BuildRequestObjectByReferenceRedirectToAuthorizationEndpointWithoutDuplicates.class;
 	}
 
 	@Override
