@@ -479,6 +479,11 @@ public class BrowserControl implements DataUtils {
 
 				return "web runner exited";
 			} catch (Exception | Error e) {
+				if (isCancellation(e)) {
+					// stopping a test cancels its background tasks; that is not a browser failure
+					logger.info(testId + ": WebRunner cancelled" + (currentTask != null ? " during task '" + currentTask + "'" : ""));
+					return "web runner cancelled";
+				}
 				logger.error(testId + ": WebRunner caught exception", e);
 				eventLog.log("WebRunner",
 					ex(e,
@@ -496,8 +501,32 @@ public class BrowserControl implements DataUtils {
 				throw new TestFailureException(testId, "Web Runner Exception: " + e.getMessage(), e);
 			} finally {
 				runners.remove(this);
-				driver.close();
+				// HtmlUnit cannot wait for its JavaScript thread to finish while this thread is interrupted
+				boolean interrupted = Thread.interrupted();
+				try {
+					driver.close();
+				} finally {
+					if (interrupted) {
+						Thread.currentThread().interrupt();
+					}
+				}
 			}
+		}
+
+		/**
+		 * Whether the exception is the result of this thread being interrupted, which only happens
+		 * when the test's background tasks are cancelled.
+		 */
+		private boolean isCancellation(Throwable e) {
+			if (Thread.currentThread().isInterrupted()) {
+				return true;
+			}
+			for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+				if (cause instanceof InterruptedException) {
+					return true;
+				}
+			}
+			return false;
 		}
 
 		/**
