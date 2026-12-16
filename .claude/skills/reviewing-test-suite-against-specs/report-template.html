@@ -2,8 +2,8 @@
 Report template for reviewing-test-suite-against-specs, Step 5.
 
 Copy this file, keep the <style> block as it is (both themes are defined there), and fill the
-eleven sections in the order report-contract.md gives. Replace every {{...}} placeholder;
-delete nothing else. Findings use the .finding block below; severity pills are crit / imp / min /
+sections in the order report-contract.md gives. Replace every {{...}} placeholder, repeat the
+sample finding, row or list item once per item, and keep every section heading. Findings use the .finding block below; severity pills are crit / imp / min /
 ok / wg. Line numbers go in .where only where you opened the file yourself (Step 4).
 Verdict panel: class "verdict" for Not yet, "verdict ready" for Ready.
 -->
@@ -75,6 +75,15 @@ a{color:var(--accent)} a:focus-visible{outline:2px solid var(--accent);outline-o
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 h2,h3{scroll-margin-top:16px}
 thead th{position:sticky;top:0;background:var(--ground)}
+.action{margin:8px 0 6px;padding:7px 12px;background:var(--accent-soft);border-radius:4px;font-size:.92rem}
+.action b{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-right:8px}
+.fid{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;font-size:.8rem;font-weight:500;color:var(--muted);min-width:2.2em}
+.part{margin:64px 0 0;padding:8px 14px;border-radius:4px;font-size:.78rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase}
+.part.attn{background:var(--fail-soft);color:var(--fail)} .part.fine{background:var(--pass-soft);color:var(--pass)}
+.part + h2,.part-note + h2{margin-top:20px;border-top:0;padding-top:0}
+.part-note{color:var(--muted);font-size:.92rem}
+.toc .grp{break-inside:avoid} .toc .grp-l{font-size:.72rem;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.okl li{margin:6px 0} .okl li::marker{color:var(--pass)}
 </style>
 
 <main>
@@ -87,8 +96,8 @@ thead th{position:sticky;top:0;background:var(--ground)}
   <div class="word">Not yet</div>
   <p>{{One paragraph: why.}}</p>
   <ul class="three">
-    <li><span class="q">Wrong?</span><span>{{Yes/No. N verified findings where a conformant implementation fails …}}</span></li>
-    <li><span class="q">Missing?</span><span>{{Yes/No. N MUSTs that pass a non-conformant implementation …}}</span></li>
+    <li><span class="q">Wrong?</span><span>{{Yes/No. N verified findings where a conformant implementation fails …, with ids}}</span></li>
+    <li><span class="q">Missing?</span><span>{{Yes/No. N MUSTs that pass a non-conformant implementation …, with ids}}</span></li>
     <li><span class="q">Ready?</span><span>{{No/Yes. What must change first.}}</span></li>
   </ul>
 </div>
@@ -98,90 +107,143 @@ thead th{position:sticky;top:0;background:var(--ground)}
   <div><div class="n ok">{{21 / 21}}</div><div class="l">{{modules run in CI}}</div></div>
   <div><div class="n bad">{{2 / 5}}</div><div class="l">{{…}}</div></div>
   <div><div class="n mid">{{81 / 201}}</div><div class="l">conditions with a unit test</div></div>
-  <div><div class="n">{{14 · 0}}</div><div class="l">negative modules: role A · role B</div></div>
+  <div><div class="n">{{14 · 0}}</div><div class="l">{{negative modules: role A · role B (per plan when only one role is tested)}}</div></div>
   <div><div class="n bad">{{≈45}}</div><div class="l">requirement tags pointing at the wrong section</div></div>
   <div><div class="n">{{1}}</div><div class="l">third-party counterparties in CI</div></div>
 </div>
 
 <nav class="toc" aria-label="Sections">
-  <a href="#target">Certification target</a>
-  <a href="#wrong">Wrong tests</a>
-  <a href="#missing">Missing checks</a>
-  <a href="#cases">Missing test cases by clause</a>
-  <a href="#anchors">Requirement anchors</a>
-  <a href="#infra">CI, unit tests, configuration</a>
-  <a href="#wg">Questions for the working group</a>
-  <a href="#order">Suggested order of work</a>
-  <a href="#method">Method and caveats</a>
+  <div class="grp">
+    <div class="grp-l">Needs attention</div>
+    <a href="#actions">All findings and actions at a glance</a>
+    <a href="#target">Certification target</a>
+    <a href="#wrong">Wrong tests</a>
+    <a href="#missing">Missing checks</a>
+    <a href="#cases">Missing test cases by clause</a>
+    <a href="#anchors">Requirement anchors</a>
+    <a href="#infra">CI, unit tests, configuration</a>
+    <a href="#wg">Questions for the working group</a>
+    <a href="#order">Suggested order of work</a>
+  </div>
+  <div class="grp">
+    <div class="grp-l">No action needed</div>
+    <a href="#fine">Checked and found fine</a>
+    <a href="#method">Method and caveats</a>
+  </div>
 </nav>
 
-<!-- 3. Certification target: which document the code implements, which the links point at,
-        what openid.net says is certifiable, the certification profile in the plans; contradictions first -->
-<h2 id="target">Certification target</h2>
-<p>{{…}}</p>
+<!-- Everything between the two .part bands is a problem with an action. Anything that was checked
+     and needs no change goes under #fine, never in a problem section. Every finding has an id
+     (T target, W wrong, M missing, C case, A anchor, I infrastructure) and a .action line. -->
+<div class="part attn">Needs attention</div>
+<p class="part-note">Everything from here to "Checked and found fine" is a problem with a suggested action. Each finding has an id; the table below lists them all, most severe first.</p>
+
+<!-- 3. Glance table: one row per finding (or per run of minor ones), most severe first -->
+<h2 id="actions">All findings and actions at a glance</h2>
 <div class="tbl"><table>
-<tr><th>Document</th><th>Code links</th><th>Certification target pins</th><th>Current</th><th>Assessment</th></tr>
-<tr><td>{{…}}</td><td></td><td></td><td></td><td></td></tr>
+<tr><th>Id</th><th>Severity</th><th>Finding</th><th>Suggested action</th></tr>
+<tr><td><a href="#M1">M1</a></td><td><span class="pill crit">critical</span></td><td>{{Finding in one line}}</td><td>{{Action in one line}}</td></tr>
 </table></div>
 
-<!-- 4. Wrong tests, grouped by role; one .finding per item -->
+<!-- 4. Certification target: only the contradictions and gaps, one .finding each. What is right
+        about the target (correct version linked, certifiable flags) goes under #fine. -->
+<h2 id="target">Certification target</h2>
+<p>{{One or two sentences naming the documents that matter and where they disagree. What is right about them goes under #fine.}}</p>
+<div class="finding" id="T1">
+<h4><span class="fid">T1</span><span class="pill crit">critical</span>{{Title}}</h4>
+<p>{{What the code links, what the target pins, what is current.}}</p>
+<div class="action"><b>Action</b> {{What to do.}}</div>
+</div>
+
+<!-- 5. Wrong tests, grouped by role; one .finding per item, no bundles -->
 <h2 id="wrong">Wrong tests: conformant implementations fail, hang or crash</h2>
 <h3>{{Role A}} under test (suite emulates {{role B}})</h3>
-<div class="finding">
-<h4><span class="pill crit">critical</span>{{Title}}</h4>
+<div class="finding" id="W1">
+<h4><span class="fid">W1</span><span class="pill crit">critical</span>{{Title}}</h4>
 <p>{{What the code does.}}</p>
-<div class="clause"><span class="ref">{{Spec §x.y}}</span>{{Verbatim clause.}}</div>
+<div class="clause"><span class="ref">{{Spec §x.y}}</span>{{Verbatim clause, whole sentence.}}</div>
+<p>{{Counter-reading, where the text is ambiguous.}}</p>
+<div class="action"><b>Action</b> {{What to change, and what to do meanwhile if it waits on a WG answer (Qn).}}</div>
 <div class="where">{{path/File.java:123 (verified) · path/Other.java}}</div>
 </div>
 
-<!-- 5. Missing checks, grouped by role; MUSTs graded WARNING/INFO together; tolerated sibling specs -->
+<!-- 6. Missing checks, grouped by role; same .finding shape as section 5 -->
 <h2 id="missing">Missing checks: non-conformant implementations pass</h2>
 <h3>{{Role A}} under test</h3>
-<ul>
-<li><strong>{{Gap.}}</strong> {{What passes today, clause, where.}} <span class="where">{{file}}</span></li>
-</ul>
+<div class="finding" id="M1">
+<h4><span class="fid">M1</span><span class="pill crit">critical</span>{{Gap}}</h4>
+<p>{{What passes today.}}</p>
+<div class="clause"><span class="ref">{{Spec §x.y}}</span>{{Verbatim clause.}}</div>
+<p>{{Counter-reading, where the text is ambiguous.}}</p>
+<div class="action"><b>Action</b> {{…}}</div>
+<div class="where">{{file}}</div>
+</div>
 
-<!-- 6. Missing test cases by clause, one table per role -->
+<!-- 7. Missing test cases by clause, one table per role. Clauses considered and not proposed go under #fine. -->
 <h2 id="cases">Missing test cases by clause</h2>
 <h3>{{Role A}} under test</h3>
 <div class="tbl"><table>
-<tr><th>Clause</th><th>Requirement</th><th>Feasibility</th></tr>
-<tr><td>{{§x.y}}</td><td>{{…}}</td><td>{{yes / partly / needs real trigger / needs multi-tenant / WG decision}}</td></tr>
+<tr><th>Id</th><th>Clause</th><th>Requirement not exercised</th><th>Suggested action</th><th>Feasibility</th></tr>
+<tr id="C1"><td>C1</td><td>{{§x.y}}</td><td>{{…}}</td><td>{{Add …}}</td><td>{{yes / partly / needs real trigger / needs multi-tenant / WG decision}}</td></tr>
 </table></div>
 
-<!-- 7. Anchors -->
+<!-- 8. Anchors: only tags whose section lacks the rule or does not exist. A tag on relevant text
+        whose reading is disputed is a section 5 or 6 finding, not an anchor error. -->
 <h2 id="anchors">Requirement anchors pointing at the wrong section</h2>
 <div class="tbl"><table>
-<tr><th>Cited</th><th>Where</th><th>Should be</th></tr>
-<tr><td><code>{{PREFIX-x.y}}</code></td><td>{{File.java:12}}</td><td>{{…}}</td></tr>
+<tr><th>Id</th><th>Cited</th><th>Where</th><th>Problem</th><th>Suggested action</th></tr>
+<tr id="A1"><td>A1</td><td><code>{{PREFIX-x.y}}</code></td><td>{{File.java:12}}</td><td>{{…}}</td><td>{{Retag to … / untag}}</td></tr>
 </table></div>
 
-<!-- 8. Infrastructure: coverage matrix, never-run modules and variants, unit tests, config fields, TODOs -->
+<!-- 9. Infrastructure: the coverage matrix (its last column names the gap; leave it empty where there is none),
+        then one .finding per gap. Green results (all modules run, pipelines pass) go under #fine. -->
 <h2 id="infra">CI, unit tests, configuration</h2>
 <div class="tbl"><table>
 <tr><th>Module group</th><th>Runs in CI</th><th>Counterparty</th><th>Gap</th></tr>
 <tr><td>{{…}}</td><td></td><td></td><td></td></tr>
 </table></div>
-<p><strong>Variant values never run:</strong> {{…}} <strong>Untested-module report:</strong> {{which mechanism governs it}} <strong>Unit tests:</strong> {{…}} <strong>Configuration:</strong> {{…}}</p>
+<div class="finding" id="I1">
+<h4><span class="fid">I1</span><span class="pill imp">important</span>{{Gap}}</h4>
+<p>{{…}}</p>
+<div class="action"><b>Action</b> {{…}}</div>
+</div>
 
-<!-- 9. WG questions: pill "wg" for spec questions, "imp" for programme questions -->
+<!-- 10. WG questions: pill "wg" for spec questions, "imp" for programme questions; end each with the finding ids that wait on it.
+         Actions cite a question as Qn, n being its number in this list -->
 <h2 id="wg">Questions for the working group and the certification programme</h2>
 <ol>
-<li><span class="pill wg">WG</span> {{…}}</li>
+<li id="Q1"><span class="pill wg">WG</span> {{…}} <span class="where">{{W1, M3}}</span></li>
 </ol>
 
-<!-- 10. Order of work -->
+<!-- 11. Order of work, by finding id -->
 <h2 id="order">Suggested order of work</h2>
 <ol>
-<li><strong>Target documents.</strong> {{…}}</li>
-<li><strong>False failures.</strong> {{…}}</li>
-<li><strong>MUSTs to FAILURE.</strong> {{…}}</li>
-<li><strong>Value checks and negatives.</strong> {{…}}</li>
-<li><strong>CI widening.</strong> {{…}}</li>
-<li><strong>Anchors and summaries.</strong> {{…}}</li>
+<li><strong>Target documents.</strong> {{ids}}</li>
+<li><strong>False failures.</strong> {{ids}}</li>
+<li><strong>MUSTs to FAILURE.</strong> {{ids}}</li>
+<li><strong>Value checks and negatives.</strong> {{ids}}</li>
+<li><strong>CI widening.</strong> {{ids}}</li>
+<li><strong>Anchors and summaries.</strong> {{ids}}</li>
 </ol>
 
-<!-- 11. Method -->
+<div class="part fine">No action needed</div>
+
+<!-- 12. Checked and found fine: one sub-heading per problem section that has clean results (drop the
+         others); one line each, bold claim first -->
+<h2 id="fine">Checked and found fine</h2>
+<p>These were checked and need no change. They are here so the sections above contain only problems.</p>
+<h3>Certification target</h3>
+<ul class="okl"><li><strong>{{Claim.}}</strong> {{Evidence.}}</li></ul>
+<h3>Checks that looked wrong and are not</h3>
+<ul class="okl"><li><strong>{{…}}</strong> {{…}}</li></ul>
+<h3>Test cases considered and not proposed</h3>
+<ul class="okl"><li><strong>{{…}}</strong> {{…}}</li></ul>
+<h3>Requirement anchors</h3>
+<ul class="okl"><li><strong>{{…}}</strong> {{…}}</li></ul>
+<h3>CI, unit tests, configuration</h3>
+<ul class="okl"><li><strong>{{…}}</strong> {{…}}</li></ul>
+
+<!-- 13. Method -->
 <h2 id="method">Method and caveats</h2>
-<p>{{What was reviewed, which claims were re-verified by hand, what was not checked.}}</p>
+<p>{{What was reviewed, which claims were re-verified by hand, what the independent review changed, what was not checked (including sources that could not be reached), what was not changed, that the actions are untested proposals.}}</p>
 </main>

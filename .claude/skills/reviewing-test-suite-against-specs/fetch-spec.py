@@ -8,6 +8,7 @@ Usage:
   fetch-spec.py headings FILE.txt                    # print numbered section headings (tab-separated)
   fetch-spec.py diff-headings A.txt B.txt            # show where numbering diverges
   fetch-spec.py map-tags PREFIX SRC_DIR SPEC.txt...  # every "PREFIX-x.y" tag in SRC_DIR -> heading per spec
+  fetch-spec.py count-tags SRC_DIR...                # requirement tags per registered prefix (run from the repo root)
   fetch-spec.py links URL [SUBSTRING]                # print the hrefs on a page (html_to_text drops them)
 
 Examples:
@@ -144,21 +145,107 @@ def cmd_diff(a: str, b: str) -> None:
           "Any requirement tag whose number is in this list may link to the wrong text.")
 
 
+def tag_uses(prefix: str, source: str):
+    """(section, item) for each requirement tag with this prefix in a piece of Java source.
+    A tag may name one item of a list in its section ("FAPI1-ADV-5.2.2-14", or a sub-item
+    "-14.1"); item is None when it does not. The log link goes to the section. The prefix may be
+    given with or without its trailing hyphen, so one copied from count-tags ("PAR-") works."""
+    tag_re = re.compile(r'"' + re.escape(prefix.rstrip("-")) + r'-(\d+(?:\.\d+)*)(?:-(\d+(?:\.\d+)?))?"')
+    return [(m.group(1), m.group(2)) for m in tag_re.finditer(source)]
+
+
+SPEC_LINKS = "src/main/java/net/openid/conformance/export/LogEntryHelper.java"
+# String literals, except the value of a `profile = "FAPI-CIBA-ID1"` or `certProfile = "KSA-OB"`
+# annotation member: those name a profile and can start with a registered prefix.
+STRING_RE = re.compile(r'(?<!rofile = )"([^"\\\n]+)"')
+# What may follow a registered prefix: a section, an appendix or a named fragment
+# ("CDR-request-object"), then optionally a list item. Deliberately loose: an inventory that
+# counts a stray string costs a glance, one that drops a profile loses a document from the audit.
+TAG_REST_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
+def is_tag(literal: str, prefix: str) -> bool:
+    rest = literal[len(prefix):]
+    if not rest:
+        # The key itself, where it is a whole tag ("KSA", "KSA-OF-1") and not a stem ("PAR-").
+        return not prefix.endswith("-")
+    if not prefix.endswith("-"):
+        if not rest.startswith("-"):
+            return False
+        rest = rest[1:]
+    return bool(TAG_REST_RE.match(rest))
+
+
+def registered_prefixes(links_source: str):
+    """The keys of LogEntryHelper.specLinks, e.g. "PAR-", "ISO18013-5-", "KSA"."""
+    return re.findall(r'specLinks\.put\(\s*"([^"]+)"', links_source)
+
+
+def tags_by_prefix(prefixes, source: str) -> dict:
+    """Requirement tags in a piece of Java source, grouped by the longest registered prefix each
+    starts with, which is how LogEntryHelper resolves them. The prefix cannot be read off the tag
+    alone: "PAR-3-3" is section 3 item 3 of PAR-, while "ISO18013-5-8.3" is section 8.3 of
+    ISO18013-5-."""
+    found: dict = {}
+    for literal in STRING_RE.findall(source):
+        prefix = max((p for p in prefixes if literal.startswith(p)), key=len, default=None)
+        if prefix and is_tag(literal, prefix):
+            found.setdefault(prefix, []).append(literal)
+    return found
+
+
+def require_dirs(paths) -> None:
+    missing = [p for p in paths if not os.path.isdir(p)]
+    if missing:
+        sys.exit("not a directory: " + ", ".join(missing))
+
+
+def java_sources(*src_dirs: str):
+    """The Java sources under the given directories, apart from the file that registers the
+    prefixes. A file reached through two overlapping directories is read once."""
+    seen = set()
+    for src_dir in src_dirs:
+        for root, _dirs, files in os.walk(src_dir):
+            for fn in files:
+                path = os.path.realpath(os.path.join(root, fn))
+                if not fn.endswith(".java") or path.endswith(SPEC_LINKS) or path in seen:
+                    continue
+                seen.add(path)
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    yield f.read()
+
+
+def cmd_count_tags(src_dirs) -> None:
+    """Count the requirement tags under the given directories per registered prefix."""
+    require_dirs(src_dirs)
+    with open(SPEC_LINKS, encoding="utf-8") as f:
+        prefixes = registered_prefixes(f.read())
+    totals: dict = {}
+    for source in java_sources(*src_dirs):
+        for prefix, tags in tags_by_prefix(prefixes, source).items():
+            totals.setdefault(prefix, []).extend(tags)
+    if not totals:
+        print(f"no tags with a prefix registered in {SPEC_LINKS}")
+        return
+    width = max(len(p) for p in totals) + 2
+    print(f"{'prefix':<{width}}{'uses':>6}{'distinct':>10}")
+    for prefix in sorted(totals, key=lambda p: -len(totals[p])):
+        print(f"{prefix:<{width}}{len(totals[prefix]):>6}{len(set(totals[prefix])):>10}")
+
+
 def cmd_map_tags(prefix: str, src_dir: str, specs) -> None:
     """Grep requirement tags like "OIDSSF-8.1.1" out of Java sources and show the heading each
     section number resolves to in every spec version given. A '—' means the section does not
     exist in that version: the log link is broken or points at the wrong text."""
-    tag_re = re.compile(r'"' + re.escape(prefix) + r'-(\d+(?:\.\d+)*)"')
+    require_dirs([src_dir])
     counts: dict = {}
-    for root, _dirs, files in os.walk(src_dir):
-        for fn in files:
-            if not fn.endswith(".java"):
-                continue
-            with open(os.path.join(root, fn), encoding="utf-8", errors="replace") as f:
-                for m in tag_re.finditer(f.read()):
-                    counts[m.group(1)] = counts.get(m.group(1), 0) + 1
+    distinct_tags = set()
+    for source in java_sources(src_dir):
+        for section, item in tag_uses(prefix, source):
+            counts[section] = counts.get(section, 0) + 1
+            distinct_tags.add((section, item))
     if not counts:
-        print(f"no \"{prefix}-x.y\" tags under {src_dir}")
+        print(f"no \"{prefix.rstrip('-')}-x.y\" tags under {src_dir}")
         return
     tables = [(os.path.basename(p), {n: t for n, t in headings(p)}) for p in specs]
     width = max(len(prefix) + 1 + len(n) for n in counts) + 2
@@ -172,8 +259,9 @@ def cmd_map_tags(prefix: str, src_dir: str, specs) -> None:
             if title is None:
                 missing += 1
             cells.append(f"{(title or '—')[:34]:<36}")
-        print(f"{prefix + '-' + num:<{width}}{counts[num]:>5}  " + "  ".join(cells))
-    print(f"\n{len(counts)} distinct tags; {missing} tag/version cells have no such section.")
+        print(f"{prefix.rstrip('-') + '-' + num:<{width}}{counts[num]:>5}  " + "  ".join(cells))
+    print(f"\n{len(distinct_tags)} distinct tags citing {len(counts)} distinct sections; "
+          f"{missing} section/version cells have no such section.")
 
 
 def cmd_links(url: str, needle: str = "") -> None:
@@ -221,6 +309,9 @@ def main(argv) -> int:
         return 0
     if cmd == "map-tags" and len(argv) >= 5:
         cmd_map_tags(argv[2], argv[3], argv[4:])
+        return 0
+    if cmd == "count-tags" and len(argv) >= 3:
+        cmd_count_tags(argv[2:])
         return 0
     if cmd == "links" and len(argv) in (3, 4):
         cmd_links(argv[2], argv[3] if len(argv) == 4 else "")
