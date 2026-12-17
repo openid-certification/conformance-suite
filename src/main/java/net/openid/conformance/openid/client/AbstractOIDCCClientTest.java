@@ -508,14 +508,39 @@ public abstract class AbstractOIDCCClientTest extends AbstractTestModule {
 	@Override
 	public Object handleHttp(String path, HttpServletRequest req, HttpServletResponse servletResponse, HttpSession session, JsonObject requestParts) {
 
-		if(getStatus()==Status.FINISHED && path.equals("jwks")) {
-			//TODO temporary fix, until a finish-test endpoint is added
-			//don't change state. we finish the test after userinfo but clients may send
-			//a request to jwks endpoint when userinfo response is signed
-		} else {
-			setStatus(Status.RUNNING);
+		if (getStatus() == Status.FINISHED) {
+			return handleHttpAfterFinish(path, servletResponse, requestParts);
 		}
 
+		setStatus(Status.RUNNING);
+
+		Object responseObject = handleIncomingRequest(path, servletResponse, requestParts);
+
+		if (!finishTestIfAllRequestsAreReceived()) {
+			setStatus(Status.WAITING);
+		}
+
+		return responseObject;
+	}
+
+	/**
+	 * Some tests finish at a step the client passes (the discovery or jwks request, the end session request, ...),
+	 * and a client that carries on with its flow then calls the endpoints again, e.g. userinfo after fetching the
+	 * keys, or jwks after a signed userinfo response. Those requests are answered and checked as usual, under the
+	 * test's lock, so a failed check still fails the test, but the finished test isn't moved back to running.
+	 */
+	protected Object handleHttpAfterFinish(String path, HttpServletResponse servletResponse, JsonObject requestParts) {
+		acquireLock();
+		try {
+			eventLog.log(getName(), args("msg", "Received a request after the test finished; it is answered and checked, and the test stays finished",
+				"path", path));
+			return handleIncomingRequest(path, servletResponse, requestParts);
+		} finally {
+			clearLockIfHeld();
+		}
+	}
+
+	private Object handleIncomingRequest(String path, HttpServletResponse servletResponse, JsonObject requestParts) {
 		String requestId = "incoming_request_" + RandomStringUtils.secure().nextAlphanumeric(37);
 
 		env.putObject(requestId, requestParts);
@@ -526,18 +551,7 @@ public abstract class AbstractOIDCCClientTest extends AbstractTestModule {
 
 		call(exec().unmapKey("client_request"));
 
-		Object responseObject = handleClientRequestForPath(requestId, path, servletResponse);
-
-		if(getStatus()==Status.FINISHED && path.equals(getJwksPath())) {
-			//TODO temporary fix, until a finish-test endpoint is added
-			//we want to allow jwks calls after the test is finished
-		} else {
-			if (!finishTestIfAllRequestsAreReceived()) {
-				setStatus(Status.WAITING);
-			}
-		}
-
-		return responseObject;
+		return handleClientRequestForPath(requestId, path, servletResponse);
 	}
 
 	protected void validateTlsForIncomingHttpRequest() {
