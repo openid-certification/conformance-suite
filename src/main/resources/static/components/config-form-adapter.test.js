@@ -305,6 +305,17 @@ describe("buildConfigFormSchema", () => {
     expect(section.fields).toContain("client.brazil_ciba_maximum_expiry");
   });
 
+  it("types the client and key attestation JWKS fields as objects in the real catalog", () => {
+    // The backend reads both as JSON objects; a string-typed field would store
+    // the pasted JWKS as text.
+    const fields = ["client_attestation.attester_jwks", "client_attestation.key_attestation_jwks"];
+    const { schema } = buildConfigFormSchema({ configurationFields: fields }, CATALOG_REAL);
+
+    for (const field of fields) {
+      expect(schema.properties[field].type).toBe("object");
+    }
+  });
+
   it("omits sections whose catalog fields are all outside the applicable set", () => {
     const plan = { configurationFields: ["alias"] };
     const { uiSchema } = buildConfigFormSchema(plan, CATALOG);

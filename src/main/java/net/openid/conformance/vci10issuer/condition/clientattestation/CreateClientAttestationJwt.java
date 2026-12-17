@@ -44,6 +44,10 @@ public class CreateClientAttestationJwt extends AbstractSignJWT {
 		if (clientAttesterKeysJwksEl == null) {
 			throw error("'Client Attester Keys JWKS' field is missing from the 'Client Attestation' section in the test configuration");
 		}
+		if (!clientAttesterKeysJwksEl.isJsonObject()) {
+			throw error("'Client Attester Keys JWKS' field in the 'Client Attestation' section in the test configuration must be a JSON object containing a JWK Set",
+				args("attester_jwks", clientAttesterKeysJwksEl));
+		}
 
 		String clientInstanceKeyPublicString = env.getString("client", "client_instance_key_public");
 		if (clientInstanceKeyPublicString == null) {
