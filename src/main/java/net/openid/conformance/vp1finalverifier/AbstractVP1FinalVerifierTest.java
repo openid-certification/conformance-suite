@@ -319,19 +319,15 @@ public abstract class AbstractVP1FinalVerifierTest extends AbstractTestModule {
 
 	@Override
 	public Object handleHttp(String path, HttpServletRequest req, HttpServletResponse servletResponse, HttpSession session, JsonObject requestParts) {
+		if (RevocationListReference.isRevocationListPath(path)) {
+			return handleRevocationListRequest(path, requestParts);
+		}
+
 		setStatus(Status.RUNNING);
 
 		String requestId = "incoming_request_" + RandomStringUtils.secure().nextAlphanumeric(37);
 
 		env.putObject(requestId, requestParts);
-
-		if (RevocationListReference.isRevocationListPath(path)) {
-			// never finishes the test: the verifier can fetch the list at any point, including
-			// while the test is being finalised after the request that does finish it
-			Object response = handleRevocationListRequest(requestId, path);
-			setStatus(Status.WAITING);
-			return response;
-		}
 
 		if (FEDERATION_ENTITY_CONFIGURATION_PATH.equals(path)) {
 			// never finishes the test: the lookup happens while the verifier processes the
@@ -353,6 +349,31 @@ public abstract class AbstractVP1FinalVerifierTest extends AbstractTestModule {
 	}
 
 	/**
+	 * Handles a request for a revocation list, which never finishes the test: the verifier can
+	 * fetch the list at any point.
+	 *
+	 * <p>That includes after the test has ended. A verifier that caches the list fetches a fresh
+	 * copy whenever its ttl runs out, and can ask for it while the request that finishes the test
+	 * is still being handled. Such a request is not part of the test, so it is answered without
+	 * moving the test out of its final state or changing its result.
+	 */
+	private Object handleRevocationListRequest(String path, JsonObject requestParts) {
+		if (!setStatusRunningIfWaiting()) {
+			return answerRevocationListRequest(path, requestParts, false);
+		}
+
+		String requestId = "incoming_request_" + RandomStringUtils.secure().nextAlphanumeric(37);
+		env.putObject(requestId, requestParts);
+
+		call(exec().mapKey("incoming_request", requestId));
+		Object response = answerRevocationListRequest(path, requestParts, true);
+		call(exec().unmapKey("incoming_request"));
+
+		setStatus(Status.WAITING);
+		return response;
+	}
+
+	/**
 	 * Serves the revocation list the presented credential references - the Token Status List or,
 	 * for the tests using that mechanism, the identifier list of ISO/IEC 18013-5 12.3.6.4 - and
 	 * checks how the verifier asked for it. {@link ValidateStatusListRequest} and
@@ -362,54 +383,67 @@ public abstract class AbstractVP1FinalVerifierTest extends AbstractTestModule {
 	 * <p>The verifier usually fetches the list while the authorization response is being
 	 * delivered to its response_uri, so the checks are logged in whichever block is open at the
 	 * time rather than in one of their own - log blocks do not nest.
+	 *
+	 * @param duringTest whether the test is running and this thread holds the test lock. When
+	 *     false the test has ended or not started: the list is served from what the test left in
+	 *     the environment, and nothing is checked, logged or written.
 	 */
-	private Object handleRevocationListRequest(String requestId, String path) {
+	private Object answerRevocationListRequest(String path, JsonObject requestParts, boolean duringTest) {
 		String requestedUri = env.getString("base_url") + "/" + path;
 
 		JsonObject served = requestedUri.equals(env.getString(RevocationListReference.ENV_KEY, "uri"))
 			? env.getObject(ServedRevocationList.ENV_KEY) : null;
 		if (served == null) {
-			eventLog.log(getName(), args(
-				"msg", "The verifier requested a revocation list this test is not serving: either "
-					+ "the presentation has not been sent yet, or this is not the list the "
-					+ "presented credential references.",
-				"requested_uri", requestedUri));
+			if (duringTest) {
+				eventLog.log(getName(), args(
+					"msg", "The verifier requested a revocation list this test is not serving: either "
+						+ "the presentation has not been sent yet, or this is not the list the "
+						+ "presented credential references.",
+					"requested_uri", requestedUri));
+			}
 			return ResponseEntity.notFound().build();
 		}
 
-		call(exec().mapKey("incoming_request", requestId));
-		call(sequence(ValidateStatusListRequest.class));
-		callAndContinueOnFailure(EnsureRevocationListRequestAcceptedServedMediaType.class, ConditionResult.WARNING, "OTSL-8.1");
-		call(exec().unmapKey("incoming_request"));
+		if (duringTest) {
+			call(sequence(ValidateStatusListRequest.class));
+			callAndContinueOnFailure(EnsureRevocationListRequestAcceptedServedMediaType.class, ConditionResult.WARNING, "OTSL-8.1");
+		}
 
 		String description = OIDFJSON.getString(served.get("description"));
 
-		if (env.getElementFromObject(requestId, "query_string_params.time") != null) {
-			eventLog.log(getName(), args(
-				"msg", "The verifier asked for the " + description + " as it was at a past "
-					+ "time (the 'time' query parameter of draft-ietf-oauth-status-list section 8.4). "
-					+ "This test does not support historical resolution, so the request was "
-					+ "answered with 501 and the verifier is expected to retry without the parameter.",
-				"requested_uri", requestedUri));
+		JsonElement queryParams = requestParts.get("query_string_params");
+		if (queryParams != null && queryParams.isJsonObject() && queryParams.getAsJsonObject().has("time")) {
+			if (duringTest) {
+				eventLog.log(getName(), args(
+					"msg", "The verifier asked for the " + description + " as it was at a past "
+						+ "time (the 'time' query parameter of draft-ietf-oauth-status-list section 8.4). "
+						+ "This test does not support historical resolution, so the request was "
+						+ "answered with 501 and the verifier is expected to retry without the parameter.",
+					"requested_uri", requestedUri));
+			}
 			return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED)
 				.body("Historical status resolution (the time query parameter) is not supported");
 		}
 
-		if (!"GET".equals(env.getString(requestId, "method"))) {
+		if (!"GET".equals(OIDFJSON.getString(requestParts.get("method")))) {
 			// only a GET retrieves the list, so nothing else counts as the verifier having fetched it
-			eventLog.log(getName(), args(
-				"msg", "The verifier requested the " + description + " with a method other "
-					+ "than GET, so the request was answered with 405 and does not count as a fetch.",
-				"requested_uri", requestedUri));
+			if (duringTest) {
+				eventLog.log(getName(), args(
+					"msg", "The verifier requested the " + description + " with a method other "
+						+ "than GET, so the request was answered with 405 and does not count as a fetch.",
+					"requested_uri", requestedUri));
+			}
 			return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
 				.header(HttpHeaders.ALLOW, "GET")
 				.build();
 		}
 
-		env.putString(EnsureVerifierFetchedRevocationList.FETCHED_ENV_KEY, "true");
-		eventLog.log(getName(), args(
-			"msg", "The verifier fetched the " + description + " the presented credential references.",
-			"requested_uri", requestedUri));
+		if (duringTest) {
+			env.putString(EnsureVerifierFetchedRevocationList.FETCHED_ENV_KEY, "true");
+			eventLog.log(getName(), args(
+				"msg", "The verifier fetched the " + description + " the presented credential references.",
+				"requested_uri", requestedUri));
+		}
 
 		return ResponseEntity.ok()
 			.header(HttpHeaders.CONTENT_TYPE, OIDFJSON.getString(served.get("content_type")))
