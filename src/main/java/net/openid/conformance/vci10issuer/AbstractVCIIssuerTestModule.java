@@ -2,6 +2,7 @@ package net.openid.conformance.vci10issuer;
 
 import com.google.common.base.Strings;
 import com.google.common.collect.ImmutableMap;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import jakarta.servlet.http.HttpServletRequest;
@@ -749,20 +750,23 @@ public abstract class AbstractVCIIssuerTestModule extends AbstractFAPI2SPFinalSe
 
 	/**
 	 * Whether the token response returned {@code credential_identifiers} for the selected
-	 * credential configuration. OID4VCI 1.0 section 8.2 makes the two ways of naming the
-	 * credential in a credential request mutually exclusive on this: {@code credential_identifier}
-	 * is required when identifiers were returned and must not be used otherwise, and
-	 * {@code credential_configuration_id} the reverse.
+	 * credential configuration, which decides whether a credential request has to name the
+	 * credential by {@code credential_identifier} or by {@code credential_configuration_id}.
 	 */
 	protected boolean tokenResponseReturnedCredentialIdentifiers() {
-		String credentialConfigurationId = env.getString("vci_credential_configuration_id");
-		JsonElement byConfigIdEl = env.getElementFromObject("client",
-			VCIExtractCredentialIdentifiersFromTokenEndpointResponse.CLIENT_ENV_KEY);
-		if (credentialConfigurationId == null || byConfigIdEl == null || !byConfigIdEl.isJsonObject()) {
-			return false;
-		}
-		JsonElement identifiersEl = byConfigIdEl.getAsJsonObject().get(credentialConfigurationId);
-		return identifiersEl != null && identifiersEl.isJsonArray() && !identifiersEl.getAsJsonArray().isEmpty();
+		JsonArray credentialIdentifiers =
+			VCIExtractCredentialIdentifiersFromTokenEndpointResponse.getRecordedCredentialIdentifiers(env);
+		return credentialIdentifiers != null && !credentialIdentifiers.isEmpty();
+	}
+
+	/**
+	 * Whether the authorization request carried {@code authorization_details}, in which case the
+	 * token response is required to return them with {@code credential_identifiers}. The
+	 * pre-authorized code flow makes no authorization request, so this is false there whatever
+	 * the authorization request type variant.
+	 */
+	protected boolean authorizationDetailsWereRequested() {
+		return env.getElementFromObject("authorization_endpoint_request", "authorization_details") != null;
 	}
 
 	protected ConditionSequence makeCreateCredentialRequestSteps() {

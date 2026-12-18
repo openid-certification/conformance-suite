@@ -318,6 +318,16 @@ public abstract class AbstractVCIWalletTest extends net.openid.conformance.fapi2
 	protected boolean secondClientRoundStarted;
 
 	/**
+	 * Developer knob, deliberately not a configuration field: with
+	 * {@code finishAfterCredentialErrorResponse} set in the test configuration, the emulated issuer
+	 * finishes once it has answered a credential request with an error response instead of waiting
+	 * for a successful one. It lets CI pair this module with issuer modules that only send a
+	 * credential request the issuer has to refuse; a wallet under certification is expected to
+	 * obtain a credential.
+	 */
+	protected boolean finishAfterCredentialErrorResponse;
+
+	/**
 	 * How long after the first credential the second client's offer is presented. The wallet
 	 * under test finishes processing the first credential meanwhile, so the offer reaches it
 	 * once it is waiting for one rather than while it is still sending its notification.
@@ -358,6 +368,10 @@ public abstract class AbstractVCIWalletTest extends net.openid.conformance.fapi2
 
 		if (config.has("issueToSecondClient")) {
 			issueToSecondClient = OIDFJSON.getBoolean(config.get("issueToSecondClient"));
+		}
+
+		if (config.has("finishAfterCredentialErrorResponse")) {
+			finishAfterCredentialErrorResponse = OIDFJSON.getBoolean(config.get("finishAfterCredentialErrorResponse"));
 		}
 
 		if (config.has("maxWaitForNotificationSeconds")) {
@@ -1274,6 +1288,8 @@ public abstract class AbstractVCIWalletTest extends net.openid.conformance.fapi2
 			// and the wallet still has to poll the deferred endpoint for the real credential.
 			if (responseStatus == HttpStatus.OK) {
 				onCredentialSent();
+			} else if (finishAfterCredentialErrorResponse && responseStatus == HttpStatus.BAD_REQUEST) {
+				resourceEndpointCallComplete();
 			} else {
 				logPendingCredentialDelivery(responseStatus);
 			}

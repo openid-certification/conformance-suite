@@ -1,7 +1,6 @@
 package net.openid.conformance.vci10issuer.condition;
 
 import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.openid.conformance.condition.AbstractCondition;
 import net.openid.conformance.condition.PreEnvironment;
@@ -19,15 +18,11 @@ public class VCICreateCredentialRequest extends AbstractCondition {
 
 		JsonObject credentialRequest = new JsonObject();
 
-		JsonElement byConfigIdEl = env.getElementFromObject("client",
-			VCIExtractCredentialIdentifiersFromTokenEndpointResponse.CLIENT_ENV_KEY);
-		JsonElement identifiersEl = byConfigIdEl != null && byConfigIdEl.isJsonObject()
-			? byConfigIdEl.getAsJsonObject().get(credentialConfigId)
-			: null;
+		JsonArray credentialIdentifiers =
+			VCIExtractCredentialIdentifiersFromTokenEndpointResponse.getRecordedCredentialIdentifiers(env);
 
-		if (identifiersEl != null && identifiersEl.isJsonArray()) {
+		if (credentialIdentifiers != null) {
 			// see https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-8.2-2.1
-			JsonArray credentialIdentifiers = identifiersEl.getAsJsonArray();
 			if (credentialIdentifiers.isEmpty()) {
 				throw error("Recorded credential_identifiers list is empty", args("credential_configuration_id", credentialConfigId));
 			}

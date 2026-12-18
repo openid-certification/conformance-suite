@@ -4,8 +4,6 @@ import net.openid.conformance.condition.Condition;
 import net.openid.conformance.sequence.AbstractConditionSequence;
 import net.openid.conformance.sequence.ConditionSequence;
 import net.openid.conformance.testmodule.PublishTestModule;
-import net.openid.conformance.variant.AuthorizationRequestType;
-import net.openid.conformance.variant.VariantNotApplicable;
 import net.openid.conformance.vci10issuer.condition.SerializeVCICredentialRequestObject;
 import net.openid.conformance.vci10issuer.condition.VCIInjectUnknownCredentialConfigurationId;
 import net.openid.conformance.vci10issuer.condition.VCIUseCredentialConfigurationIdInCredentialRequest;
@@ -20,9 +18,6 @@ import net.openid.conformance.vci10issuer.condition.VciErrorCode;
 		+ "so the test is skipped when the issuer returns them.",
 	profile = "OID4VCI-1_0"
 )
-// A RAR token response always returns credential_identifiers (OID4VCI 1.0 section 6.2), so a
-// credential request naming the credential by credential_configuration_id is never permitted there
-@VariantNotApplicable(parameter = AuthorizationRequestType.class, values = {"rar"})
 public class VCIIssuerFailOnUnknownCredentialConfigurationId extends AbstractVCIIssuerTestModule {
 
 	@Override

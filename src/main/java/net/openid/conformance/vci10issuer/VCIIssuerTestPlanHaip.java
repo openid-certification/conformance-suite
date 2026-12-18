@@ -116,6 +116,7 @@ public class VCIIssuerTestPlanHaip implements TestPlan {
 					VCIIssuerHappyFlow.class,
 					// negative tests
 					VCIIssuerFailOnUnknownCredentialConfigurationId.class,
+					VCIIssuerFailOnUnknownCredentialIdentifier.class,
 					VCIIssuerFailOnUnsupportedEncryptionAlgorithm.class
 				),
 				List.of(

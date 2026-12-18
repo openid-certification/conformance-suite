@@ -5,6 +5,7 @@ import net.openid.conformance.sequence.AbstractConditionSequence;
 import net.openid.conformance.sequence.ConditionSequence;
 import net.openid.conformance.testmodule.PublishTestModule;
 import net.openid.conformance.vci10issuer.condition.SerializeVCICredentialRequestObject;
+import net.openid.conformance.vci10issuer.condition.VCIEnsureCredentialIdentifiersReturnedInTokenResponse;
 import net.openid.conformance.vci10issuer.condition.VCIInjectUnknownCredentialIdentifier;
 import net.openid.conformance.vci10issuer.condition.VCIUseCredentialIdentifierInCredentialRequest;
 import net.openid.conformance.vci10issuer.condition.VCIValidateCredentialErrorResponse;
@@ -22,6 +23,9 @@ public class VCIIssuerFailOnUnknownCredentialIdentifier extends AbstractVCIIssue
 
 	@Override
 	protected void createCredentialRequest() {
+		if (authorizationDetailsWereRequested()) {
+			callAndStopOnFailure(VCIEnsureCredentialIdentifiersReturnedInTokenResponse.class, "OID4VCI-1FINAL-6.2", "OID4VCI-1FINAL-8.2");
+		}
 		if (!tokenResponseReturnedCredentialIdentifiers()) {
 			fireTestSkipped("The token response did not return credential_identifiers for the credential configuration, "
 				+ "so a credential request naming the credential by credential_identifier is not permitted "

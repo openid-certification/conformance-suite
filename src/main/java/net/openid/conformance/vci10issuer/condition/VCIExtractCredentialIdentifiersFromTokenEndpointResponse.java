@@ -1,5 +1,6 @@
 package net.openid.conformance.vci10issuer.condition;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.openid.conformance.condition.AbstractCondition;
@@ -31,6 +32,24 @@ public class VCIExtractCredentialIdentifiersFromTokenEndpointResponse extends Ab
 	 * {@code VCIProfileBehavior.afterTokenEndpointResponseProcessed}.
 	 */
 	public static final String CLIENT_ENV_KEY = "credential_identifiers_by_config_id";
+
+	/**
+	 * The {@code credential_identifiers} recorded for the credential configuration the test is
+	 * requesting ({@code vci_credential_configuration_id}), or null when no token response
+	 * returned any for it. OID4VCI 1.0 section 8.2 makes the two ways of naming the credential in
+	 * a credential request mutually exclusive on this: {@code credential_identifier} is required
+	 * when identifiers were returned and must not be used otherwise, and
+	 * {@code credential_configuration_id} the reverse.
+	 */
+	public static JsonArray getRecordedCredentialIdentifiers(Environment env) {
+		String credentialConfigurationId = env.getString("vci_credential_configuration_id");
+		JsonElement byConfigIdEl = env.getElementFromObject("client", CLIENT_ENV_KEY);
+		if (credentialConfigurationId == null || byConfigIdEl == null || !byConfigIdEl.isJsonObject()) {
+			return null;
+		}
+		JsonElement identifiersEl = byConfigIdEl.getAsJsonObject().get(credentialConfigurationId);
+		return identifiersEl != null && identifiersEl.isJsonArray() ? identifiersEl.getAsJsonArray() : null;
+	}
 
 	@Override
 	@PreEnvironment(required = {"token_endpoint_response", "client"})
