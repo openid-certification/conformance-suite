@@ -56,6 +56,11 @@ public class VerifyKeyAttestationSignatureUsingConfigJwks extends AbstractCondit
 			VCICredentialErrorResponseUtil.updateCredentialErrorResponseInEnv(env, VciErrorCode.INVALID_PROOF, errorDescription);
 			throw error(errorDescription);
 		}
+		if (!keyAttestationJwksEl.isJsonObject()) {
+			String errorDescription = "'Key Attestation JWKS' field in the 'Key Attestation' section in the test configuration must be a JSON object containing a JWK Set";
+			VCICredentialErrorResponseUtil.updateCredentialErrorResponseInEnv(env, VciErrorCode.INVALID_PROOF, errorDescription);
+			throw error(errorDescription, args("key_attestation_jwks", keyAttestationJwksEl));
+		}
 
 		try {
 			JWK walletPublicKey = JWKUtil.getSigningKey(keyAttestationJwksEl.getAsJsonObject());

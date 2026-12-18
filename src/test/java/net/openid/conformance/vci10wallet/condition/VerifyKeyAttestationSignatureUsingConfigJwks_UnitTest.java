@@ -110,6 +110,21 @@ public class VerifyKeyAttestationSignatureUsingConfigJwks_UnitTest {
 	}
 
 	@Test
+	public void failsWhenJwksIsConfiguredAsText() throws Exception {
+		ECKey signingKey = new ECKeyGenerator(Curve.P_256).generate();
+		putKeyAttestationJwt(signJwt(signingKey));
+		JsonObject clientAttestation = new JsonObject();
+		clientAttestation.addProperty("key_attestation_jwks", "{\"keys\":[" + signingKey.toPublicJWK().toJSONString() + "]}");
+		JsonObject config = new JsonObject();
+		config.add("client_attestation", clientAttestation);
+		env.putObject("config", config);
+
+		ConditionError e = assertThrows(ConditionError.class, () -> cond.execute(env));
+		assertTrue(e.getMessage().contains("must be a JSON object"));
+		assertEquals("invalid_proof", env.getString("vci", "credential_error_response.body.error"));
+	}
+
+	@Test
 	public void failsWhenSignatureDoesNotMatch() throws Exception {
 		ECKey signingKey = new ECKeyGenerator(Curve.P_256).generate();
 		ECKey unrelatedKey = new ECKeyGenerator(Curve.P_256).generate();

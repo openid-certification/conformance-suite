@@ -1038,7 +1038,7 @@
         {
           "key": "client_attestation.attester_jwks",
           "label": "Client Attester Keys JWKS",
-          "type": "string",
+          "type": "object",
           "placeholder": "REQUIRED",
           "tooltip": "Pre-configured keys of the client attester in JWKS format. Note the Client Attester Certificate must be provided in the x5c JWK claim as a JSON array with the encoded certificate"
         },
@@ -1065,7 +1065,7 @@
         {
           "key": "client_attestation.key_attestation_jwks",
           "label": "Key Attestation JWKS",
-          "type": "string",
+          "type": "object",
           "placeholder": "REQUIRED if Key Attestation is used",
           "tooltip": "Pre-configured keys of the key attestation JWKS format. Leave empty if Key attestation is not used. Note the Client Attester Certificate must be provided in the x5c JWK claim as a JSON array with the encoded certificate."
         },
