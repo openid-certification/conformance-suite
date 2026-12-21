@@ -251,6 +251,10 @@ public final class VCICredentialIssuerMetadataBuilder {
 		encValues.add("A256CBC-HS512");
 		encValues.add("A128CBC-HS256");
 		responseEnc.add("enc_values_supported", encValues);
+
+		JsonArray zipValues = new JsonArray();
+		zipValues.add("DEF");
+		responseEnc.add("zip_values_supported", zipValues);
 		responseEnc.addProperty("encryption_required", false);
 		return responseEnc;
 	}
