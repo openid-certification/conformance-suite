@@ -24,8 +24,10 @@ import org.htmlunit.WebConsole;
 import org.htmlunit.WebRequest;
 import org.htmlunit.WebResponse;
 import org.htmlunit.WebWindow;
+import org.htmlunit.html.HtmlFileInput;
 import org.htmlunit.html.HtmlPage;
 import org.htmlunit.javascript.JavaScriptErrorListener;
+import org.htmlunit.util.KeyDataPair;
 import org.htmlunit.util.NameValuePair;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
@@ -33,6 +35,7 @@ import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.htmlunit.HtmlUnitDriver;
+import org.openqa.selenium.htmlunit.HtmlUnitWebElement;
 import org.openqa.selenium.support.ui.ExpectedCondition;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
@@ -612,6 +615,12 @@ public class BrowserControl implements DataUtils {
 					try {
 						WebElement entryBox = driver.findElement(getSelector(elementType, target));
 
+						if (entryBox instanceof HtmlUnitWebElement htmlUnitElement && htmlUnitElement.getElement() instanceof HtmlFileInput) {
+							this.lastException = "'text' command targets an unsupported element";
+							throw new TestFailureException(testId, "The 'text' command in the 'browser' section in the test configuration targets the element '"
+								+ target + "' (" + elementType + "), which is not a text field");
+						}
+
 						entryBox.clear();
 						entryBox.sendKeys(value);
 						logger.debug(testId + ":\t\tEntered text: '" + value + "' into " + target + " (" + elementType + ")");
@@ -933,6 +942,11 @@ public class BrowserControl implements DataUtils {
 					String protocol = webRequest.getUrl().getProtocol();
 					if (!ALLOWED_BROWSER_PROTOCOLS.contains(protocol)) {
 						throw new IOException("The scripted browser does not load '" + protocol + "' URLs");
+					}
+					for (NameValuePair parameter : webRequest.getRequestParameters()) {
+						if (parameter instanceof KeyDataPair upload && upload.getFile() != null) {
+							throw new IOException("The scripted browser does not support this request");
+						}
 					}
 					return super.loadWebResponse(webRequest);
 				}
