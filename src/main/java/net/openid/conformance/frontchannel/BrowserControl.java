@@ -24,8 +24,10 @@ import org.htmlunit.WebConsole;
 import org.htmlunit.WebRequest;
 import org.htmlunit.WebResponse;
 import org.htmlunit.WebWindow;
+import org.htmlunit.html.HtmlFileInput;
 import org.htmlunit.html.HtmlPage;
 import org.htmlunit.javascript.JavaScriptErrorListener;
+import org.htmlunit.util.KeyDataPair;
 import org.htmlunit.util.NameValuePair;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
@@ -33,6 +35,7 @@ import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.htmlunit.HtmlUnitDriver;
+import org.openqa.selenium.htmlunit.HtmlUnitWebElement;
 import org.openqa.selenium.support.ui.ExpectedCondition;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
@@ -54,6 +57,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Queue;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.regex.Pattern;
@@ -104,6 +108,13 @@ public class BrowserControl implements DataUtils {
 	// Connect + read timeout for the headless browser's outbound HTTP, matching the condition HTTP
 	// client (60s). See https://gitlab.com/openid/conformance-suite/-/work_items/1827
 	private static final int BROWSER_HTTP_TIMEOUT_MILLIS = 60_000;
+
+	// The only URLs the scripted browser may be sent to.
+	private static final Pattern HTTP_URL = Pattern.compile("https?://", Pattern.CASE_INSENSITIVE);
+
+	// What the scripted browser may load: web content, plus the schemes that carry their content in
+	// the URL or in the browser's memory. Notably not 'file'.
+	private static final Set<String> ALLOWED_BROWSER_PROTOCOLS = Set.of("http", "https", "about", "data", "blob");
 
 	private String testId;
 
@@ -224,6 +235,10 @@ public class BrowserControl implements DataUtils {
 					}
 					limit--;
 					commands.addProperty("match-limit", limit);
+				}
+				if (!HTTP_URL.matcher(url).lookingAt()) {
+					throw new TestFailureException(testId, "The 'browser' section in the test configuration matches the URL '"
+						+ url + "', but the scripted browser can only visit http or https URLs");
 				}
 				WebRunner wr = new WebRunner(url, commands.getAsJsonArray("tasks"), placeholder, method, delaySeconds);
 				executionManager.runInBackground(wr);
@@ -600,6 +615,12 @@ public class BrowserControl implements DataUtils {
 					try {
 						WebElement entryBox = driver.findElement(getSelector(elementType, target));
 
+						if (entryBox instanceof HtmlUnitWebElement htmlUnitElement && htmlUnitElement.getElement() instanceof HtmlFileInput) {
+							this.lastException = "'text' command targets an unsupported element";
+							throw new TestFailureException(testId, "The 'text' command in the 'browser' section in the test configuration targets the element '"
+								+ target + "' (" + elementType + "), which is not a text field");
+						}
+
 						entryBox.clear();
 						entryBox.sendKeys(value);
 						logger.debug(testId + ":\t\tEntered text: '" + value + "' into " + target + " (" + elementType + ")");
@@ -909,7 +930,27 @@ public class BrowserControl implements DataUtils {
 
 		@Override
 		protected WebClient newWebClient(BrowserVersion version) {
-			return new WebClient(version);
+			return new WebClient(version) {
+				/**
+				 * Every load the browser makes passes through here, whether it is the URL it was sent to,
+				 * a navigation started by a page's script, a frame or a subresource. Pages come from the
+				 * system under test and what the browser loads ends up in the test log, so a page must not
+				 * be able to make the browser read a file from the machine the suite runs on.
+				 */
+				@Override
+				public WebResponse loadWebResponse(WebRequest webRequest) throws IOException {
+					String protocol = webRequest.getUrl().getProtocol();
+					if (!ALLOWED_BROWSER_PROTOCOLS.contains(protocol)) {
+						throw new IOException("The scripted browser does not load '" + protocol + "' URLs");
+					}
+					for (NameValuePair parameter : webRequest.getRequestParameters()) {
+						if (parameter instanceof KeyDataPair upload && upload.getFile() != null) {
+							throw new IOException("The scripted browser does not support this request");
+						}
+					}
+					return super.loadWebResponse(webRequest);
+				}
+			};
 		}
 
 		@Override
@@ -927,6 +968,10 @@ public class BrowserControl implements DataUtils {
 			// default, so a system-under-test that accepts the connection but never responds could block
 			// the WebRunner thread. See https://gitlab.com/openid/conformance-suite/-/work_items/1827
 			client.getOptions().setTimeout(BROWSER_HTTP_TIMEOUT_MILLIS);
+
+			// A page must not be able to read files from the machine the suite runs on; this is
+			// HtmlUnit's default, stated here so a change of that default cannot open it up.
+			client.getOptions().setFileProtocolForXMLHttpRequestsAllowed(false);
 
 			// Selenium / HtmlUnit's javascript engine barfs at a lot of modern
 			// javascript. However asking it to ignore the errors and carry on seems
