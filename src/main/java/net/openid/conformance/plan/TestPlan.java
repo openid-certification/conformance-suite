@@ -24,6 +24,8 @@ public interface TestPlan {
 		String verifierTest = "Test a OpenID4VP Verifier";
 		String federationTest = "Test an OpenID Federation entity";
 		String authzenTest = "Test an AuthZEN PDP server";
+		String mcpServerTest = "Test an MCP server";
+		String mcpClientTest = "Test an MCP client";
 	}
 
 	interface SpecFamilyNames {
@@ -34,6 +36,7 @@ public interface TestPlan {
 		String fapi2MessageSigning = "FAPI2 Message Signing";
 		String fapiCiba = "FAPI-CIBA";
 		String federation = "OpenID Federation";
+		String mcp = "Model Context Protocol";
 		String oid4vci = "OID4VCI";
 		String oid4vp = "OID4VP";
 		String oidcc = "OpenID Connect Core";

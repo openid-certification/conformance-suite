@@ -141,6 +141,16 @@ public class LogEntryHelper {
 		specLinks.put("OIDFED-", "https://openid.net/specs/openid-federation-1_0-final.html#section-");
 		specLinks.put("CBUAE", "https://openfinanceuae.atlassian.net/wiki/spaces/standardsv1final/pages/151846988/Security+Profile+-+FAPI");
 		specLinks.put("AUTHZEN-", "https://openid.net/specs/authorization-api-1_0-final.html#section-");
+		// Model Context Protocol: the specification has no numbered sections; requirement suffixes are heading slugs
+		specLinks.put("MCP-AUTHZ-", "https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#");
+		specLinks.put("MCP-AUTHZ-SEC-", "https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations#");
+		specLinks.put("MCP-DISCOVERY-", "https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/authorization-server-discovery#");
+		specLinks.put("MCP-HTTP-", "https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http#");
+		specLinks.put("MCP-BASIC-", "https://modelcontextprotocol.io/specification/2026-07-28/basic/index#");
+		specLinks.put("MCP-VERS-", "https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning#");
+		specLinks.put("MCP-TOOLS-", "https://modelcontextprotocol.io/specification/2026-07-28/server/tools#");
+		specLinks.put("MCP-LEGACY-LIFECYCLE-", "https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle#");
+		specLinks.put("MCP-LEGACY-HTTP-", "https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#");
 		specLinks.put("FAPI-ISSUES-", "https://bitbucket.org/openid/fapi/issues/");
 
 		// Confluence heading fragments include the heading text, not only its section number. Keep

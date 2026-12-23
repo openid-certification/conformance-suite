@@ -122,6 +122,22 @@ public class LogEntryHelper_UnitTest {
 	}
 
 	@Test
+	public void mcpRequirementsLinkToHeadingSlugs() {
+		LogEntryHelper helper = new LogEntryHelper(new Document(), new Gson());
+
+		assertThat(helper.getRequirementLink("MCP-AUTHZ-token-requirements"))
+			.isEqualTo("https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#token-requirements");
+		// MCP-AUTHZ-SEC- must win over the shorter MCP-AUTHZ- prefix
+		assertThat(helper.getRequirementLink("MCP-AUTHZ-SEC-open-redirection"))
+			.isEqualTo("https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations#open-redirection");
+		assertThat(helper.getRequirementLink("MCP-LEGACY-HTTP-protocol-version-header"))
+			.isEqualTo("https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#protocol-version-header");
+		// a slug ending in a number must not be mistaken for an itemised section
+		assertThat(helper.getRequirementLink("MCP-BASIC-_meta"))
+			.isEqualTo("https://modelcontextprotocol.io/specification/2026-07-28/basic/index#_meta");
+	}
+
+	@Test
 	public void longestMatchingPrefixWins() {
 		LogEntryHelper helper = new LogEntryHelper(new Document(), new Gson());
 

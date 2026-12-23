@@ -32,7 +32,9 @@ public class ConfigurablePlanSurfacingTests {
 			TestPlan.ProfileNames.federationTest,
 			TestPlan.ProfileNames.vciissuer,
 			TestPlan.ProfileNames.vciwallet,
-			TestPlan.ProfileNames.authzenTest);
+			TestPlan.ProfileNames.authzenTest,
+			TestPlan.ProfileNames.mcpServerTest,
+			TestPlan.ProfileNames.mcpClientTest);
 		List<String> profilesSurfaced = profilesPresent(testPlans);
 
 		assertThat(profilesToSurface, containsInAnyOrder(profilesSurfaced.toArray()));
