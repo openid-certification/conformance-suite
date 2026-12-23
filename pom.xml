@@ -31,12 +31,13 @@
 <!--		<commons-lang3.version>3.20.0</commons-lang3.version>-->
 		<bouncycastle.version>1.87</bouncycastle.version>
 		<json-schema-validator.version>3.0.3</json-schema-validator.version>
-		<!-- HtmlUnit before 5.5.0 throws a NullPointerException matching ':has(+ x)' against an element
-		     without a next sibling. These are the versions Spring Boot 4.2 manages; remove the three
-		     overrides when upgrading to it. -->
-		<htmlunit.version>5.6.0</htmlunit.version>
-		<selenium.version>4.51.0</selenium.version>
-		<selenium-htmlunit.version>4.51.0</selenium-htmlunit.version>
+		<!-- HtmlUnit from 5.9.0 stops a page that was not loaded from a file from loading or navigating
+		     to file: URLs, which BrowserControl relies on. The three versions are the set htmlunit3-driver
+		     4.55.0 is built against; remove the overrides once Spring Boot manages HtmlUnit 5.9.0 or
+		     later. -->
+		<htmlunit.version>5.10.0</htmlunit.version>
+		<selenium.version>4.55.0</selenium.version>
+		<selenium-htmlunit.version>4.55.0</selenium-htmlunit.version>
 	</properties>
 
 	<dependencies>
