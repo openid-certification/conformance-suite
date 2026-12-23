@@ -897,6 +897,22 @@ makeSsfTests() {
     TESTS="${TESTS} openid-ssf-receiver-caep-test-plan[$POLL_DELIVERY][$SSF_AUTH_MODE]:openid-ssf-receiver-stream-caep-interop{openid-ssf-transmitter-caep-test-plan[$POLL_DELIVERY][$STATIC_CLIENT][$SERVER_METADATA_STATIC][$CLIENT_AUTH_CLIENT_SECRET_POST][$SSF_METADATA][$SSF_AUTH_MODE]:openid-ssf-transmitter-metadata,openid-ssf-transmitter-stream-caep-interop}${SUITE_DIR}/scripts/test-configs-ssf/ssf-transmitter-test-config.json ${SUITE_DIR}/scripts/test-configs-ssf/ssf-receiver-test-config.json"
 }
 
+makeMcpTests() {
+    MCP_CONFIGS="${SUITE_DIR}/scripts/test-configs-mcp"
+    # Self-pairing: the outer plan is the suite acting as MCP server + authorization server
+    # (mcp-client-test-plan); once it is WAITING the inner plan (mcp-server-test-plan) runs the
+    # suite's MCP client against it. One run per protocol revision so both lifecycles are exercised.
+    MODERN="mcp_protocol_revision=2026-07-28"
+    LEGACY="mcp_protocol_revision=2025-11-25"
+    PRM_WELL_KNOWN="mcp_resource_metadata_location=well_known"
+    PRM_ONLY="mcp_resource_metadata_location=resource_metadata_only"
+    CLIENT_AUTH_NONE="client_auth_type=none"
+
+    TESTS="${TESTS} mcp-client-test-plan[$MODERN][$PRM_WELL_KNOWN][$CLIENT_AUTH_NONE]:mcp-client-happy-flow{mcp-server-test-plan[$MODERN][$CLIENT_AUTH_NONE]:mcp-server-happy-flow}${MCP_CONFIGS}/mcp-server-test-config.json ${MCP_CONFIGS}/mcp-client-test-config.json"
+    TESTS="${TESTS} mcp-client-test-plan[$MODERN][$PRM_ONLY][$CLIENT_AUTH_NONE]:mcp-client-happy-flow{mcp-server-test-plan[$MODERN][$CLIENT_AUTH_NONE]:mcp-server-happy-flow}${MCP_CONFIGS}/mcp-server-test-config.json ${MCP_CONFIGS}/mcp-client-test-config.json"
+    TESTS="${TESTS} mcp-client-test-plan[$LEGACY][$PRM_WELL_KNOWN][$CLIENT_AUTH_NONE]:mcp-client-happy-flow{mcp-server-test-plan[$LEGACY][$CLIENT_AUTH_NONE]:mcp-server-happy-flow}${MCP_CONFIGS}/mcp-server-test-config.json ${MCP_CONFIGS}/mcp-client-test-config.json"
+}
+
 makeAuthzenTests() {
     AUTHZEN_CONFIGS="${SUITE_DIR}/scripts/test-configs-authzen"
     # Against the cerbos-authzen-pdp service in docker-compose-localtest.yml, always through
@@ -1152,6 +1168,15 @@ elif [ "$SUITE_ARG" = "--ssf-tests" ]; then
     TESTS="${TESTS} --expected-skips-file ${EXPECTED_SKIPS_FILE}"
     TESTS="${TESTS} --show-untested-test-modules ssf"
     TESTS="${TESTS} --export-dir ${SUITE_DIR}"
+elif [ "$SUITE_ARG" = "--mcp-tests" ]; then
+    echo "Run MCP tests"
+    makeMcpTests
+    EXPECTED_FAILURES_FILE="${SUITE_DIR}/.gitlab-ci/expected-failures-mcp.json"
+    EXPECTED_SKIPS_FILE="${SUITE_DIR}/.gitlab-ci/expected-skips-mcp.json"
+    TESTS="${TESTS} --expected-failures-file ${EXPECTED_FAILURES_FILE}"
+    TESTS="${TESTS} --expected-skips-file ${EXPECTED_SKIPS_FILE}"
+    TESTS="${TESTS} --show-untested-test-modules mcp"
+    TESTS="${TESTS} --export-dir ${SUITE_DIR}"
 elif [ "$SUITE_ARG" = "--vc-tests" ]; then
     echo "Run VP+VCI tests"
     makeVcTests
@@ -1174,7 +1199,7 @@ elif [ "$SUITE_ARG" = "--security-tests" ]; then
     python3 "${SUITE_DIR}/scripts/run-security-tests.py"
     exit $?
 else
-    echo "Syntax: run-tests.sh [--client-tests|--oidcc-tests|--fapi-tests|--ciba-tests|--local-provider-tests|--panva-tests|--ekyc-tests|--authzen-tests|--federation-tests|--ssf-tests|--vc-tests|--security-tests] [--rerun N|N:M|N,M,...]"
+    echo "Syntax: run-tests.sh [--client-tests|--oidcc-tests|--fapi-tests|--ciba-tests|--local-provider-tests|--panva-tests|--ekyc-tests|--authzen-tests|--federation-tests|--ssf-tests|--mcp-tests|--vc-tests|--security-tests] [--rerun N|N:M|N,M,...]"
     exit 1
 fi
 

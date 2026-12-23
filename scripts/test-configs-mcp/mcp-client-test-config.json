@@ -1,0 +1,8 @@
+{
+    "alias": "oidf-mcp-client-test",
+    "description": "CI self-pairing (test data): the suite as MCP server + authorization server, tested by the suite's own MCP client module",
+    "client": {
+        "client_id": "mcp-ci-test-client",
+        "redirect_uri": "{BASEURL}test/a/oidf-mcp-server-test/callback"
+    }
+}

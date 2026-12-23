@@ -258,6 +258,12 @@ compare_ssf:
   script:
     - run_compare ssf_test
 
+compare_mcp:
+  <<: *compare
+  needs: ["mcp_test"]
+  script:
+    - run_compare mcp_test
+
 check-trailing-whitespace:
   interruptible: true
   stage: build
@@ -519,6 +525,12 @@ ssf_test:
   script:
     - set_up_for_running_test_plan
     - run_ssf_test_plan
+
+mcp_test:
+  <<: *deployment_test
+  script:
+    - set_up_for_running_test_plan
+    - run_mcp_test_plan
 
 local_test:
   stage: test
@@ -1102,6 +1114,11 @@ security_test:
   function run_ssf_test_plan() {
     echo "Running automated tests against $CONFORMANCE_SERVER"
     ../conformance-suite/.gitlab-ci/run-tests.sh --ssf-tests
+  }
+
+  function run_mcp_test_plan() {
+    echo "Running automated tests against $CONFORMANCE_SERVER"
+    ../conformance-suite/.gitlab-ci/run-tests.sh --mcp-tests
   }
 
   function scale_down(){

@@ -1,0 +1,33 @@
+{
+    "alias": "oidf-mcp-server-test",
+    "description": "CI self-pairing (test data): the suite as MCP client, testing the suite's own MCP server module",
+    "mcp": {
+        "server_url": "{BASEURL}test/a/oidf-mcp-client-test/mcp"
+    },
+    "client": {
+        "client_id": "mcp-ci-test-client"
+    },
+    "browser": [
+        {
+            "comment": "the emulated authorization server redirects straight back to the MCP client test",
+            "match": "https://*/test/a/oidf-mcp-client-test/authorize*",
+            "tasks": [
+                {
+                    "task": "Verify Complete",
+                    "match": "https://*/test/a/oidf-mcp-server-test/callback*",
+                    "commands": [
+                        [
+                            "wait",
+                            "id",
+                            "submission_complete",
+                            10
+                        ]
+                    ]
+                }
+            ]
+        }
+    ],
+    "options": {
+        "browsercontrol_css_enable": false
+    }
+}
