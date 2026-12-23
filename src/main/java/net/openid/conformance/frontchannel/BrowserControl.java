@@ -969,9 +969,10 @@ public class BrowserControl implements DataUtils {
 			// the WebRunner thread. See https://gitlab.com/openid/conformance-suite/-/work_items/1827
 			client.getOptions().setTimeout(BROWSER_HTTP_TIMEOUT_MILLIS);
 
-			// A page must not be able to read files from the machine the suite runs on; this is
-			// HtmlUnit's default, stated here so a change of that default cannot open it up.
+			// A page must not be able to read files from the machine the suite runs on; these are
+			// HtmlUnit's defaults, stated here so a change of a default cannot open it up.
 			client.getOptions().setFileProtocolForXMLHttpRequestsAllowed(false);
+			client.getOptions().setLocalFileAccessFromRemotePagesAllowed(false);
 
 			// Selenium / HtmlUnit's javascript engine barfs at a lot of modern
 			// javascript. However asking it to ignore the errors and carry on seems

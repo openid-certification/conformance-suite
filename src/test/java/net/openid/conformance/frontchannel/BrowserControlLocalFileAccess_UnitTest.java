@@ -2,6 +2,7 @@ package net.openid.conformance.frontchannel;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import net.openid.conformance.logging.EventLog;
 import net.openid.conformance.logging.TestInstanceEventLog;
@@ -12,8 +13,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -38,21 +41,28 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 public class BrowserControlLocalFileAccess_UnitTest {
 
 	private static final String FILE_CONTENT = "local-file-content-b7e1c4";
+	private static final String HTTP_CONTENT = "http-content-3fa80c";
 
 	@TempDir
 	Path tempDir;
 
 	private final List<Map<String, Object>> eventLogEntries = new CopyOnWriteArrayList<>();
+	private final List<String> requestedPaths = new CopyOnWriteArrayList<>();
 	private final ExecutorService executor = Executors.newSingleThreadExecutor();
 	private HttpServer server;
 	private Future<?> webRunner;
 	private String fileUrl;
+	private String javaScriptFileUrl;
 
 	@BeforeEach
 	public void setUp() throws Exception {
 		Path file = tempDir.resolve("local.html");
 		Files.writeString(file, "<html><body>" + FILE_CONTENT + "</body></html>");
 		fileUrl = file.toUri().toString();
+
+		Path javaScriptFile = tempDir.resolve("local.js");
+		Files.writeString(javaScriptFile, javaScriptShowing(FILE_CONTENT));
+		javaScriptFileUrl = javaScriptFile.toUri().toString();
 
 		server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 		server.createContext("/script-navigation", exchange -> {
@@ -68,7 +78,29 @@ public class BrowserControlLocalFileAccess_UnitTest {
 			exchange.sendResponseHeaders(302, -1);
 			exchange.close();
 		});
+		server.createContext("/started", exchange -> respond(exchange, "text/plain", ""));
+		server.createContext("/http.html", exchange -> respond(exchange, "text/html", "<html><body>" + HTTP_CONTENT + "</body></html>"));
+		server.createContext("/http.js", exchange -> respond(exchange, "text/javascript", javaScriptShowing(HTTP_CONTENT)));
+		for (LocalFileLoadMechanism mechanism : LocalFileLoadMechanism.values()) {
+			server.createContext("/local-file/" + mechanism, exchange -> respond(exchange, "text/html",
+				mechanism.pageLoading(mechanism.loadsJavaScript() ? javaScriptFileUrl : fileUrl, "/started")));
+			server.createContext("/http-resource/" + mechanism, exchange -> respond(exchange, "text/html",
+				mechanism.pageLoading(mechanism.loadsJavaScript() ? "/http.js" : "/http.html", "/started")));
+		}
 		server.start();
+	}
+
+	private static String javaScriptShowing(String content) {
+		return "document.body.setAttribute('data-loaded', '" + content + "');";
+	}
+
+	private void respond(HttpExchange exchange, String contentType, String content) throws IOException {
+		requestedPaths.add(exchange.getRequestURI().getPath());
+		byte[] body = content.getBytes(StandardCharsets.UTF_8);
+		exchange.getResponseHeaders().add("Content-Type", contentType + "; charset=utf-8");
+		exchange.sendResponseHeaders(200, body.length);
+		exchange.getResponseBody().write(body);
+		exchange.close();
 	}
 
 	@AfterEach
@@ -116,6 +148,44 @@ public class BrowserControlLocalFileAccess_UnitTest {
 		}
 
 		assertNothingReadFromLocalFile(browser);
+	}
+
+	@ParameterizedTest
+	@EnumSource(value = LocalFileLoadMechanism.class, mode = EnumSource.Mode.EXCLUDE, names = {"IFRAME", "WINDOW_OPEN"})
+	public void pageCannotLoadALocalFile(LocalFileLoadMechanism mechanism) throws Exception {
+		BrowserControl browser = browserMatching("http://127.0.0.1*");
+
+		visit(browser, "/local-file/" + mechanism);
+
+		assertThat(requestedPaths).contains("/started");
+		assertNothingReadFromLocalFile(browser);
+	}
+
+	/**
+	 * Shows that what a page loads in each of these ways does reach the test log, so its absence
+	 * above means the file was not loaded. The content of a frame or of a window the page opens is
+	 * not logged, so the log cannot show whether those loaded; HtmlUnitLocalFileAccess_UnitTest
+	 * covers them.
+	 */
+	@ParameterizedTest
+	@EnumSource(value = LocalFileLoadMechanism.class, mode = EnumSource.Mode.EXCLUDE, names = {"IFRAME", "WINDOW_OPEN"})
+	public void whatAPageLoadsOverHttpIsLogged(LocalFileLoadMechanism mechanism) throws Exception {
+		BrowserControl browser = browserMatching("http://127.0.0.1*");
+
+		visit(browser, "/http-resource/" + mechanism);
+
+		assertThat(requestedPaths).contains("/started");
+		assertThat(eventLogEntries).extracting(String::valueOf).anyMatch(e -> e.contains(HTTP_CONTENT));
+	}
+
+	private void visit(BrowserControl browser, String path) throws Exception {
+		browser.goToUrl("http://127.0.0.1:" + server.getAddress().getPort() + path);
+		try {
+			webRunner.get(60, TimeUnit.SECONDS);
+		} catch (java.util.concurrent.ExecutionException e) {
+			// the WebRunner reports a failed visit or a timed out 'wait' as a TestFailureException
+			assertThat(e.getCause()).isInstanceOf(TestFailureException.class);
+		}
 	}
 
 	private void assertNothingReadFromLocalFile(BrowserControl browser) {
