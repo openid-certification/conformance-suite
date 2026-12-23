@@ -369,10 +369,11 @@ scale down env:
   stage: cleanup
   environment:
     name: review/$CI_COMMIT_REF_NAME
+    # not a deployment: must not mark an already-stopped environment as available again
+    action: access
   script:
     - check_commit_is_current
     - auto-deploy use_kube_context || true
-    - auto-deploy ensure_namespace
     - scale_down
   rules:
     - if: $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != "master" && $CI_COMMIT_BRANCH != "production" && $CI_COMMIT_BRANCH != "demo"
@@ -1123,6 +1124,11 @@ security_test:
   }
 
   function scale_down(){
+    # stop_review may already have removed the namespace
+    if [ -z "$(kubectl get namespace "$KUBE_NAMESPACE" --ignore-not-found -o name)" ]; then
+      echo "Namespace $KUBE_NAMESPACE does not exist - nothing to scale down"
+      return 0
+    fi
     kubectl scale deploy -n $KUBE_NAMESPACE --replicas=0 --all
   }
 
