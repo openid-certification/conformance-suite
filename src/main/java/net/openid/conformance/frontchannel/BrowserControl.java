@@ -837,9 +837,10 @@ public class BrowserControl implements DataUtils {
 	}
 
 	/**
-	 * SubClass of {@link HtmlUnitDriver} to provide access to the response code of the last page we visited
+	 * Exposes the last page's response. Package access lets tests exercise
+	 * the upload guard independently of the browser's text command.
 	 */
-	private class ResponseCodeHtmlUnitDriver extends HtmlUnitDriver {
+	class ResponseCodeHtmlUnitDriver extends HtmlUnitDriver {
 
 		public ResponseCodeHtmlUnitDriver() {
 			super(true);
