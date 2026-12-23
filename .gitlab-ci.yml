@@ -334,7 +334,6 @@ deploy-normal:
   <<: *deploy
   environment:
     name: $CI_COMMIT_BRANCH
-    on_stop: stop_normal
     url: $DYNAMIC_ENVIRONMENT_URL
   rules:
     - if: $CI_COMMIT_BRANCH == "production"
@@ -398,24 +397,6 @@ stop_review:
   needs: []
   rules:
     - if: $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != "master" && $CI_COMMIT_BRANCH != "production" && $CI_COMMIT_BRANCH != "demo"
-      when: manual
-      allow_failure: true
-
-stop_normal:
-  extends: .auto-deploy
-  stage: cleanup
-  variables:
-    GIT_STRATEGY: none
-  script:
-    - auto-deploy initialize_tiller
-    - auto-deploy use_kube_context || true
-    - auto-deploy delete
-  environment:
-    name: $CI_COMMIT_BRANCH
-    action: stop
-  needs: []
-  rules:
-    - if: $CI_COMMIT_BRANCH == "demo"
       when: manual
       allow_failure: true
 
