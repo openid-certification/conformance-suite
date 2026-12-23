@@ -151,6 +151,58 @@ public class BrowserControlLocalFileAccess_UnitTest {
 		assertThat(browser.getUrls()).containsExactly("openid4vp://authorize?client_id=x");
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"<input type='file' id='entry'>",
+		"<input type='checkbox' id='entry'>",
+		"<input type='hidden' id='entry'>",
+		"<input type='month' id='entry'>",
+		"<input type='week' id='entry'>",
+		"<input type='datetime-local' id='entry'>",
+		"<input type='range' id='entry'>",
+		"<input type='color' id='entry'>",
+		"<select id='entry'><option>One</option></select>",
+		"<div id='entry' contenteditable='true'>old</div>",
+		"<button id='entry'>Submit</button>"
+	})
+	public void textCommandRejectsNonTextFields(String field) {
+		server.createContext("/field", exchange -> respond(exchange, "text/html", "<html><body>" + field + "</body></html>"));
+		configureBrowser("http://127.0.0.1*", """
+			[["text", "id", "entry", "example"]]
+			""");
+
+		Future<?> result = startVisit("/field");
+
+		assertThatThrownBy(() -> result.get(60, TimeUnit.SECONDS))
+			.isInstanceOf(ExecutionException.class)
+			.cause().isInstanceOf(TestFailureException.class)
+			.hasMessageContaining("'text' command").hasMessageContaining("not a text field");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"<input name='entry' value='old'>",
+		"<input type='password' name='entry' value='old'>",
+		"<input type='number' name='entry' value='42'>",
+		"<textarea name='entry'>old</textarea>"
+	})
+	public void textCommandReplacesFieldValue(String field) throws Exception {
+		server.createContext("/form", exchange -> respond(exchange, "text/html", """
+			<html><body><form action="/http.html">
+			%s
+			<button id="submit" type="submit">Submit</button>
+			</form></body></html>
+			""".formatted(field)));
+		configureBrowser("http://127.0.0.1*", """
+			[["text", "name", "entry", "12345"], ["click", "id", "submit"]]
+			""");
+
+		startVisit("/form").get(60, TimeUnit.SECONDS);
+
+		assertThat(eventLogEntries).filteredOn(e -> "complete".equals(e.get("browser")))
+			.extracting(e -> e.get("url")).containsExactly(pageUrl("/http.html?entry=12345"));
+	}
+
 	@Test
 	public void fileBackedUploadIsRejectedBeforeTransport() throws Exception {
 		configureBrowser("http://127.0.0.1*", "[]");
