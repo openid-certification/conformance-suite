@@ -9,6 +9,13 @@ import net.openid.conformance.logging.TestInstanceEventLog;
 import net.openid.conformance.runner.TestExecutionManager;
 import net.openid.conformance.testmodule.OIDFJSON;
 import net.openid.conformance.testmodule.TestFailureException;
+import org.htmlunit.FormEncodingType;
+import org.htmlunit.HttpMethod;
+import org.htmlunit.MockWebConnection;
+import org.htmlunit.WebClient;
+import org.htmlunit.WebRequest;
+import org.htmlunit.util.KeyDataPair;
+import org.htmlunit.util.NameValuePair;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +26,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -141,6 +149,38 @@ public class BrowserControlLocalFileAccess_UnitTest {
 
 		assertThat(webRunner).isNull();
 		assertThat(browser.getUrls()).containsExactly("openid4vp://authorize?client_id=x");
+	}
+
+	@Test
+	public void fileBackedUploadIsRejectedBeforeTransport() throws Exception {
+		configureBrowser("http://127.0.0.1*", "[]");
+		BrowserControl.ResponseCodeHtmlUnitDriver driver = browser.new ResponseCodeHtmlUnitDriver();
+		try {
+			WebClient client = driver.getWebClient();
+			MockWebConnection connection = new MockWebConnection();
+			connection.setDefaultResponse("ok");
+			client.setWebConnection(connection);
+
+			WebRequest request = new WebRequest(URI.create(pageUrl("/upload")).toURL(), HttpMethod.POST);
+			request.setEncodingType(FormEncodingType.MULTIPART);
+			NameValuePair field = new NameValuePair("description", "test");
+			KeyDataPair file = new KeyDataPair("upload", tempDir.resolve("local.html").toFile(),
+				"local.html", "text/html", StandardCharsets.UTF_8);
+			request.setRequestParameters(List.of(field, file));
+
+			assertThatThrownBy(() -> client.loadWebResponse(request))
+				.isInstanceOf(IOException.class)
+				.hasMessageContaining("scripted browser does not support this request");
+			assertThat(connection.getRequestCount()).isZero();
+
+			KeyDataPair inMemory = new KeyDataPair("upload", null, "note.txt", "text/plain", StandardCharsets.UTF_8);
+			inMemory.setData("note".getBytes(StandardCharsets.UTF_8));
+			request.setRequestParameters(List.of(field, inMemory));
+			client.loadWebResponse(request);
+			assertThat(connection.getRequestCount()).isOne();
+		} finally {
+			driver.quit();
+		}
 	}
 
 	@Test
