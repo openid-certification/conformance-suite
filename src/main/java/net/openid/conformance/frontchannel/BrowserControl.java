@@ -617,7 +617,6 @@ public class BrowserControl implements DataUtils {
 
 						if (!(entryBox instanceof HtmlUnitWebElement htmlUnitElement)
 								|| !(htmlUnitElement.getElement() instanceof SelectableTextInput)) {
-							this.lastException = "'text' command targets an unsupported element";
 							throw new TestFailureException(testId, "The 'text' command in the 'browser' section in the test configuration targets the element '"
 								+ target + "' (" + elementType + "), which is not a text field");
 						}
