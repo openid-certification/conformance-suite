@@ -43,14 +43,14 @@
         xhr.open('GET', url, true);
         xhr.onload = function () {
             document.getElementById('msgdiv').innerHTML = 'Logout uri loaded and test marked as finished. You will be redirected to post_logout_uri in 5 seconds.';
-            setTimeout(function(){window.location.href='[[${post_logout_redirect_uri_redirect}]]';}, 5000);
+            setTimeout(function(){window.location.href='[(${post_logout_redirect_uri_redirect})]';}, 5000);
         };
         xhr.onerror = function (event) {
             document.getElementById('msgdiv').innerHTML = 'Failed to mark test as finished! Please try again.';
         };
         xhr.send();
     }
-    iframe.src = '[[${rp_frontchannel_logout_uri}]]';
+    iframe.src = '[(${rp_frontchannel_logout_uri})]';
     document.body.appendChild(iframe);
 
 
@@ -79,7 +79,7 @@
         };
         xhr.send();
     }
-    iframe.src = '[[${rp_frontchannel_logout_uri}]]';
+    iframe.src = '[(${rp_frontchannel_logout_uri})]';
     document.body.appendChild(iframe);
 
 
