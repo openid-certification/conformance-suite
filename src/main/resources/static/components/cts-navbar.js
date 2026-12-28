@@ -10,8 +10,9 @@ import "./cts-icon.js";
 // The brand logo is auth-conditional (logged-out-landing fix): authenticated
 // users go to the plans home, logged-out visitors go to login.html, and while
 // the auth probe is unresolved the brand points at "/" so the server-side
-// HomeController (anonymous -> login.html, authenticated -> plans.html)
-// decides instead of a stale client guess.
+// HomeController (anonymous -> login.html, authenticated -> plans.html, or
+// schedule-test.html without any plans) decides instead of a stale client
+// guess.
 //
 // Test Plans and Test Logs are present in BOTH the authenticated and anonymous
 // link sets so the primary listings are always reachable from the nav. The
@@ -585,7 +586,8 @@ function computeInitials(name) {
  * - Unauthenticated → login.html (logged-out visitors land on the login page).
  * - Loading (auth probe unresolved, no cache seed) → "/" — the server-side
  *   HomeController makes the same authenticated/anonymous call with fresh
- *   session state, so a click in the loading window can never misroute.
+ *   session state, so a click in the loading window can never misroute. (It
+ *   sends a user who has no plans yet to schedule-test.html instead.)
  * @property {string} currentPage - Key of the active page (e.g. `plans`,
  *   `logs`, `statistics`, `tokens`, `api-docs`); used to highlight the
  *   matching link.

@@ -20,7 +20,8 @@ import { MOCK_PLAN_LIST, MOCK_PLAN_INFO } from "./fixtures/mock-plans.js";
  * SERVER-LEVEL ASSERTIONS ARE SERVER-OBSERVABLE ONLY. The `/` and
  * `/index.html` routes are owned by the AUTH-AWARE HomeController
  * (net.openid.conformance.ui.HomeController): anonymous -> 302 `/login.html`,
- * authenticated -> 302 `/plans.html` (the logged-out-landing fix; formerly
+ * authenticated -> 302 `/plans.html`, or `/schedule-test.html` for a user
+ * who has no plans yet (the logged-out-landing fix; formerly
  * unconditional 302s to /plans.html via ApplicationConfig view controllers).
  * The anonymous `permitAll` for `/`, `/index.html`, explicit
  * `?public=true` listing/detail pages, and the OTT token-generation redirect
@@ -131,10 +132,11 @@ test.describe("plans.html URL compat — GROUP B: target (pending)", () => {
 
   // OWNER: U10 (LANDED), then the logged-out-landing fix (LANDED): `/` and
   // `/index.html` are now AUTH-AWARE server 302s owned by HomeController —
-  // authenticated sessions land on /plans.html, anonymous visitors land on
-  // /login.html. Placeholder only: a Spring redirect is NOT exercisable by
-  // this no-backend http-server harness. Stays fixme; branch logic is pinned
-  // by HomeController_UnitTest and the full chain is verified by live-browser
+  // authenticated sessions land on /plans.html (/schedule-test.html without
+  // any plans), anonymous visitors land on /login.html. Placeholder only: a
+  // Spring redirect is NOT exercisable by this no-backend http-server
+  // harness. Stays fixme; branch logic is pinned by HomeController_UnitTest
+  // and the full chain is verified by live-browser
   // smoke (anonymous via --fintechlabs.devmode=false — the dev profile
   // injects an admin on every request, so bare dev mode only shows the
   // authenticated branch).
