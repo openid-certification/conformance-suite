@@ -1,5 +1,7 @@
 package net.openid.conformance.vci10issuer;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonPrimitive;
 import net.openid.conformance.condition.AddRandomFieldsToJsonObject;
 import net.openid.conformance.condition.Condition;
 import net.openid.conformance.condition.Condition.ConditionResult;
@@ -34,7 +36,12 @@ public class VCIIssuerHappyFlow extends AbstractVCIIssuerTestModule {
 		}
 
 		if (vciCredentialEncryption == VCICredentialEncryption.ENCRYPTED) {
-			performCompressedEncryptionRequest();
+			if (issuerAdvertisesDeflateResponseCompression()) {
+				performCompressedEncryptionRequest();
+			} else {
+				eventLog.log(getName(), "Skipping credential request with DEFLATE compression - "
+					+ "'credential_response_encryption.zip_values_supported' in the credential issuer metadata does not contain 'DEF'");
+			}
 		}
 
 		super.onPostAuthorizationFlowComplete();
@@ -84,7 +91,7 @@ public class VCIIssuerHappyFlow extends AbstractVCIIssuerTestModule {
 				@Override
 				public void evaluate() {
 					if (addCompressionToNextRequest) {
-						callAndStopOnFailure(VCIAddCompressionToCredentialRequestEncryption.class, "OID4VCI-1FINAL-8.2");
+						callAndStopOnFailure(VCIAddCompressionToCredentialRequestEncryption.class, "OID4VCI-1FINAL-8.2", "OID4VCI-1FINAL-12.2.4");
 					}
 				}
 			});
@@ -117,8 +124,21 @@ public class VCIIssuerHappyFlow extends AbstractVCIIssuerTestModule {
 	}
 
 	/**
+	 * A wallet may only request a compression algorithm the issuer lists in
+	 * credential_response_encryption.zip_values_supported; if the list is absent the issuer
+	 * does not support response compression.
+	 */
+	protected boolean issuerAdvertisesDeflateResponseCompression() {
+		JsonElement zipValues = env.getElementFromObject("vci",
+			"credential_issuer_metadata.credential_response_encryption.zip_values_supported");
+		return zipValues != null && zipValues.isJsonArray()
+			&& zipValues.getAsJsonArray().contains(new JsonPrimitive("DEF"));
+	}
+
+	/**
 	 * Makes a second credential request with encryption + DEFLATE compression (zip=DEF)
-	 * to test that the issuer handles compression correctly.
+	 * to test that the issuer handles compression correctly. Only called when the issuer
+	 * advertises DEF.
 	 */
 	protected void performCompressedEncryptionRequest() {
 		eventLog.startBlock("Credential request with encryption and DEFLATE compression");
@@ -136,7 +156,7 @@ public class VCIIssuerHappyFlow extends AbstractVCIIssuerTestModule {
 		call(exec().mapKey("endpoint_response", "resource_endpoint_response_full"));
 		verifyCredentialIssuerCredentialResponse();
 
-		callAndContinueOnFailure(VCICheckCredentialResponseCompression.class, ConditionResult.WARNING, "OID4VCI-1FINAL-8.2");
+		callAndContinueOnFailure(VCICheckCredentialResponseCompression.class, ConditionResult.WARNING, "OID4VCI-1FINAL-8.2", "OID4VCI-1FINAL-12.2.4");
 
 		call(exec().unmapKey("endpoint_response"));
 
