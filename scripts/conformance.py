@@ -23,6 +23,11 @@ class ServerUnavailableError(Exception):
     pass
 
 
+class ModuleInterruptedError(Exception):
+    """Raised when the suite moved a test module to INTERRUPTED and the caller did not ask to wait for that state."""
+    pass
+
+
 class UnrecoverableHTTPError(Exception):
     """Raised on HTTP errors that cannot be resolved by retrying (e.g. 401)."""
     pass
@@ -369,7 +374,7 @@ class Conformance(object):
                     if 'INTERRUPTED' in required_states:
                         print("module id {} status changed to {}".format(module_id, persisted))
                         return persisted
-                    raise Exception("Test module {} has moved to INTERRUPTED".format(module_id))
+                    raise ModuleInterruptedError("Test module {} has moved to INTERRUPTED".format(module_id))
                 # Non-terminal persisted status (RUNNING/WAITING/CONFIGURED/...): the runner
                 # lost an in-progress test, almost certainly a restart. Even if this status
                 # is in required_states, we must NOT return it — the test no longer exists in
@@ -398,7 +403,7 @@ class Conformance(object):
             # sit until timeout — UNLESS the caller explicitly asked to stop on INTERRUPTED
             # (it's in required_states), in which case we return it as a normal wanted state.
             if state == 'INTERRUPTED' and 'INTERRUPTED' not in required_states:
-                raise Exception("Test module {} has moved to INTERRUPTED".format(module_id))
+                raise ModuleInterruptedError("Test module {} has moved to INTERRUPTED".format(module_id))
             return state
 
     async def _get_persisted_status(self, module_id):
