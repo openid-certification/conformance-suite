@@ -7,17 +7,28 @@ import com.sun.net.httpserver.HttpServer;
 import net.openid.conformance.logging.EventLog;
 import net.openid.conformance.logging.TestInstanceEventLog;
 import net.openid.conformance.runner.TestExecutionManager;
+import net.openid.conformance.testmodule.OIDFJSON;
 import net.openid.conformance.testmodule.TestFailureException;
+import org.htmlunit.FormEncodingType;
+import org.htmlunit.HttpMethod;
+import org.htmlunit.MockWebConnection;
+import org.htmlunit.WebClient;
+import org.htmlunit.WebRequest;
+import org.htmlunit.util.KeyDataPair;
+import org.htmlunit.util.NameValuePair;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -50,7 +62,9 @@ public class BrowserControlLocalFileAccess_UnitTest {
 	private final List<String> requestedPaths = new CopyOnWriteArrayList<>();
 	private final ExecutorService executor = Executors.newSingleThreadExecutor();
 	private HttpServer server;
-	private Future<?> webRunner;
+	private BrowserControl browser;
+	private Callable<?> webRunner;
+	private final List<JsonObject> runnerSnapshots = new CopyOnWriteArrayList<>();
 	private String fileUrl;
 	private String javaScriptFileUrl;
 
@@ -75,6 +89,11 @@ public class BrowserControlLocalFileAccess_UnitTest {
 		});
 		server.createContext("/http-redirect", exchange -> {
 			exchange.getResponseHeaders().add("Location", fileUrl);
+			exchange.sendResponseHeaders(302, -1);
+			exchange.close();
+		});
+		server.createContext("/web-redirect", exchange -> {
+			exchange.getResponseHeaders().add("Location", "/http.html");
 			exchange.sendResponseHeaders(302, -1);
 			exchange.close();
 		});
@@ -113,7 +132,7 @@ public class BrowserControlLocalFileAccess_UnitTest {
 	@ValueSource(strings = {"%s", "FILE:%s", " %s", "url:%s"})
 	public void fileUrlIsRejectedBeforeTheBrowserStarts(String format) {
 		String url = format.contains("FILE:") ? "FILE:" + fileUrl.substring("file:".length()) : format.formatted(fileUrl);
-		BrowserControl browser = browserMatching("*");
+		configureBrowser("*");
 
 		assertThatThrownBy(() -> browser.goToUrl(url))
 			.isInstanceOf(TestFailureException.class)
@@ -121,12 +140,12 @@ public class BrowserControlLocalFileAccess_UnitTest {
 
 		assertThat(webRunner).isNull();
 		assertThat(browser.runnersActive()).isFalse();
-		assertNothingReadFromLocalFile(browser);
+		assertThat(eventLogEntries).extracting(String::valueOf).noneMatch(e -> e.contains(FILE_CONTENT));
 	}
 
 	@Test
 	public void unmatchedNonHttpUrlIsStillOfferedToTheUser() {
-		BrowserControl browser = browserMatching("http://127.0.0.1*");
+		configureBrowser("http://127.0.0.1*");
 
 		browser.goToUrl("openid4vp://authorize?client_id=x");
 
@@ -135,30 +154,134 @@ public class BrowserControlLocalFileAccess_UnitTest {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = {"/script-navigation", "/http-redirect"})
-	public void pageCannotSendTheBrowserToALocalFile(String path) throws Exception {
-		BrowserControl browser = browserMatching("http://127.0.0.1*");
+	@ValueSource(strings = {
+		"<input type='file' id='entry'>",
+		"<input type='checkbox' id='entry'>",
+		"<input type='hidden' id='entry'>",
+		"<input type='month' id='entry'>",
+		"<input type='week' id='entry'>",
+		"<input type='datetime-local' id='entry'>",
+		"<input type='range' id='entry'>",
+		"<input type='color' id='entry'>",
+		"<select id='entry'><option>One</option></select>",
+		"<div id='entry' contenteditable='true'>old</div>",
+		"<button id='entry'>Submit</button>"
+	})
+	public void textCommandRejectsNonTextFields(String field) {
+		server.createContext("/field", exchange -> respond(exchange, "text/html", "<html><body>" + field + "</body></html>"));
+		configureBrowser("http://127.0.0.1*", """
+			[["text", "id", "entry", "example"]]
+			""");
 
-		browser.goToUrl("http://127.0.0.1:" + server.getAddress().getPort() + path);
+		Future<?> result = startVisit("/field");
+
+		assertThatThrownBy(() -> result.get(60, TimeUnit.SECONDS))
+			.isInstanceOf(ExecutionException.class)
+			.cause().isInstanceOf(TestFailureException.class)
+			.hasMessageContaining("'text' command").hasMessageContaining("not a text field");
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+		"<input name='entry' value='old'>, 12345",
+		"<input type='password' name='entry' value='old'>, 12345",
+		"<input type='email' name='entry' value='old@example.com'>, user@example.com",
+		"<input type='number' name='entry' value='42'>, 12345",
+		"<textarea name='entry'>old</textarea>, 12345"
+	})
+	public void textCommandReplacesFieldValue(String field, String value) throws Exception {
+		server.createContext("/form", exchange -> respond(exchange, "text/html", """
+			<html><body><form action="/http.html">
+			%s
+			<button id="submit" type="submit">Submit</button>
+			</form></body></html>
+			""".formatted(field)));
+		configureBrowser("http://127.0.0.1*", """
+			[["text", "name", "entry", "%s"], ["click", "id", "submit"]]
+			""".formatted(value));
+
+		startVisit("/form").get(60, TimeUnit.SECONDS);
+
+		assertThat(eventLogEntries).filteredOn(e -> "complete".equals(e.get("browser")))
+			.extracting(e -> e.get("url"))
+			.containsExactly(pageUrl("/http.html?entry=" + URLEncoder.encode(value, StandardCharsets.UTF_8)));
+	}
+
+	@Test
+	public void fileBackedUploadIsRejectedBeforeTransport() throws Exception {
+		configureBrowser("http://127.0.0.1*", "[]");
+		BrowserControl.ResponseCodeHtmlUnitDriver driver = browser.new ResponseCodeHtmlUnitDriver();
 		try {
-			webRunner.get(60, TimeUnit.SECONDS);
-		} catch (java.util.concurrent.ExecutionException e) {
-			// the WebRunner reports a failed visit or a timed out 'wait' as a TestFailureException
-			assertThat(e.getCause()).isInstanceOf(TestFailureException.class);
-		}
+			WebClient client = driver.getWebClient();
+			MockWebConnection connection = new MockWebConnection();
+			connection.setDefaultResponse("ok");
+			client.setWebConnection(connection);
 
-		assertNothingReadFromLocalFile(browser);
+			WebRequest request = new WebRequest(URI.create(pageUrl("/upload")).toURL(), HttpMethod.POST);
+			request.setEncodingType(FormEncodingType.MULTIPART);
+			NameValuePair field = new NameValuePair("description", "test");
+			KeyDataPair file = new KeyDataPair("upload", tempDir.resolve("local.html").toFile(),
+				"local.html", "text/html", StandardCharsets.UTF_8);
+			request.setRequestParameters(List.of(field, file));
+
+			assertThatThrownBy(() -> client.loadWebResponse(request))
+				.isInstanceOf(IOException.class)
+				.hasMessageContaining("scripted browser does not support this request");
+			assertThat(connection.getRequestCount()).isZero();
+
+			KeyDataPair inMemory = new KeyDataPair("upload", null, "note.txt", "text/plain", StandardCharsets.UTF_8);
+			inMemory.setData("note".getBytes(StandardCharsets.UTF_8));
+			request.setRequestParameters(List.of(field, inMemory));
+			client.loadWebResponse(request);
+			assertThat(connection.getRequestCount()).isOne();
+		} finally {
+			driver.quit();
+		}
+	}
+
+	@Test
+	public void redirectToLocalFileIsRejectedForItsScheme() {
+		configureBrowser("http://127.0.0.1*");
+
+		Future<?> result = startVisit("/http-redirect");
+
+		assertThatThrownBy(() -> result.get(60, TimeUnit.SECONDS))
+			.isInstanceOf(ExecutionException.class)
+			.cause().isInstanceOf(TestFailureException.class)
+			.rootCause().isInstanceOf(IOException.class)
+			.hasMessageContaining("Redirect to the non HTTP(S) url 'file:");
+		assertNothingReadFromLocalFile();
+	}
+
+	@Test
+	public void redirectToHttpPageIsFollowed() throws Exception {
+		configureBrowser("http://127.0.0.1*", "[]");
+
+		startVisit("/web-redirect").get(60, TimeUnit.SECONDS);
+
+		assertThat(requestedPaths).contains("/http.html");
+		assertThat(runnerSnapshots).singleElement().satisfies(snapshot ->
+			assertThat(OIDFJSON.getString(snapshot.get("lastResponseContent"))).contains(HTTP_CONTENT));
+		assertThat(eventLogEntries).extracting(String::valueOf).anyMatch(e -> e.contains(HTTP_CONTENT));
+	}
+
+	@Test
+	public void scriptCannotNavigateToLocalFile() {
+		configureBrowser("http://127.0.0.1*");
+
+		visit("/script-navigation");
+		assertNothingReadFromLocalFile();
 	}
 
 	@ParameterizedTest
 	@EnumSource(value = LocalFileLoadMechanism.class, mode = EnumSource.Mode.EXCLUDE, names = {"IFRAME", "WINDOW_OPEN"})
-	public void pageCannotLoadALocalFile(LocalFileLoadMechanism mechanism) throws Exception {
-		BrowserControl browser = browserMatching("http://127.0.0.1*");
+	public void pageCannotLoadALocalFile(LocalFileLoadMechanism mechanism) {
+		configureBrowser("http://127.0.0.1*");
 
-		visit(browser, "/local-file/" + mechanism);
+		visit("/local-file/" + mechanism);
 
 		assertThat(requestedPaths).contains("/started");
-		assertNothingReadFromLocalFile(browser);
+		assertNothingReadFromLocalFile();
 	}
 
 	/**
@@ -169,31 +292,46 @@ public class BrowserControlLocalFileAccess_UnitTest {
 	 */
 	@ParameterizedTest
 	@EnumSource(value = LocalFileLoadMechanism.class, mode = EnumSource.Mode.EXCLUDE, names = {"IFRAME", "WINDOW_OPEN"})
-	public void whatAPageLoadsOverHttpIsLogged(LocalFileLoadMechanism mechanism) throws Exception {
-		BrowserControl browser = browserMatching("http://127.0.0.1*");
+	public void whatAPageLoadsOverHttpIsLogged(LocalFileLoadMechanism mechanism) {
+		configureBrowser("http://127.0.0.1*");
 
-		visit(browser, "/http-resource/" + mechanism);
+		visit("/http-resource/" + mechanism);
 
 		assertThat(requestedPaths).contains("/started");
 		assertThat(eventLogEntries).extracting(String::valueOf).anyMatch(e -> e.contains(HTTP_CONTENT));
 	}
 
-	private void visit(BrowserControl browser, String path) throws Exception {
-		browser.goToUrl("http://127.0.0.1:" + server.getAddress().getPort() + path);
-		try {
-			webRunner.get(60, TimeUnit.SECONDS);
-		} catch (java.util.concurrent.ExecutionException e) {
-			// the WebRunner reports a failed visit or a timed out 'wait' as a TestFailureException
-			assertThat(e.getCause()).isInstanceOf(TestFailureException.class);
-		}
+	private String pageUrl(String path) {
+		return "http://127.0.0.1:" + server.getAddress().getPort() + path;
 	}
 
-	private void assertNothingReadFromLocalFile(BrowserControl browser) {
+	private Future<?> startVisit(String path) {
+		browser.goToUrl(pageUrl(path));
+		// Start after goToUrl has registered the runner so the log callbacks can observe it.
+		return executor.submit(webRunner);
+	}
+
+	private void visit(String path) {
+		Future<?> result = startVisit(path);
+		// The deliberate wait timeout records the final page and DOM in the event log.
+		assertThatThrownBy(() -> result.get(60, TimeUnit.SECONDS))
+			.isInstanceOf(ExecutionException.class)
+			.cause().isInstanceOf(TestFailureException.class)
+			.hasMessageContaining("Timed out waiting:");
+	}
+
+	private void assertNothingReadFromLocalFile() {
 		assertThat(eventLogEntries).extracting(String::valueOf).noneMatch(e -> e.contains(FILE_CONTENT));
-		assertThat(browser.getWebRunners()).extracting(String::valueOf).noneMatch(e -> e.contains(FILE_CONTENT));
+		assertThat(runnerSnapshots).isNotEmpty().extracting(String::valueOf).noneMatch(e -> e.contains(FILE_CONTENT));
 	}
 
-	private BrowserControl browserMatching(String match) {
+	private void configureBrowser(String match) {
+		configureBrowser(match, """
+			[["wait", "contains", "never-part-of-a-url", 2]]
+			""");
+	}
+
+	private void configureBrowser(String match, String commands) {
 		JsonObject config = JsonParser.parseString("""
 			{
 				"browser": [
@@ -203,18 +341,18 @@ public class BrowserControlLocalFileAccess_UnitTest {
 							{
 								"task": "Wait",
 								"match": "*",
-								"commands": [["wait", "contains", "never-part-of-a-url", 2]]
+								"commands": %s
 							}
 						]
 					}
 				]
 			}
-			""".formatted(match)).getAsJsonObject();
+			""".formatted(match, commands)).getAsJsonObject();
 
 		TestExecutionManager executionManager = new TestExecutionManager("test-id", null, null, null) {
 			@Override
 			public synchronized void runInBackground(Callable<?> callable) {
-				webRunner = executor.submit(callable);
+				webRunner = callable;
 			}
 		};
 
@@ -232,6 +370,10 @@ public class BrowserControlLocalFileAccess_UnitTest {
 			@Override
 			public void log(String testId, String source, Map<String, String> owner, Map<String, Object> map) {
 				eventLogEntries.add(map);
+				// WebRunner removes itself in finally, before the future completes.
+				if ("response".equals(map.get("http")) || map.containsKey("current_dom")) {
+					runnerSnapshots.addAll(browser.getWebRunners());
+				}
 			}
 
 			@Override
@@ -239,6 +381,6 @@ public class BrowserControlLocalFileAccess_UnitTest {
 			}
 		};
 
-		return new BrowserControl(config, "test-id", new TestInstanceEventLog("test-id", Map.of(), eventLog), executionManager, null);
+		browser = new BrowserControl(config, "test-id", new TestInstanceEventLog("test-id", Map.of(), eventLog), executionManager, null);
 	}
 }

@@ -24,8 +24,8 @@ import org.htmlunit.WebConsole;
 import org.htmlunit.WebRequest;
 import org.htmlunit.WebResponse;
 import org.htmlunit.WebWindow;
-import org.htmlunit.html.HtmlFileInput;
 import org.htmlunit.html.HtmlPage;
+import org.htmlunit.html.impl.SelectableTextInput;
 import org.htmlunit.javascript.JavaScriptErrorListener;
 import org.htmlunit.util.KeyDataPair;
 import org.htmlunit.util.NameValuePair;
@@ -615,8 +615,8 @@ public class BrowserControl implements DataUtils {
 					try {
 						WebElement entryBox = driver.findElement(getSelector(elementType, target));
 
-						if (entryBox instanceof HtmlUnitWebElement htmlUnitElement && htmlUnitElement.getElement() instanceof HtmlFileInput) {
-							this.lastException = "'text' command targets an unsupported element";
+						if (!(entryBox instanceof HtmlUnitWebElement htmlUnitElement)
+								|| !(htmlUnitElement.getElement() instanceof SelectableTextInput)) {
 							throw new TestFailureException(testId, "The 'text' command in the 'browser' section in the test configuration targets the element '"
 								+ target + "' (" + elementType + "), which is not a text field");
 						}
@@ -837,9 +837,10 @@ public class BrowserControl implements DataUtils {
 	}
 
 	/**
-	 * SubClass of {@link HtmlUnitDriver} to provide access to the response code of the last page we visited
+	 * Exposes the last page's response. Package access lets tests exercise
+	 * the upload guard independently of the browser's text command.
 	 */
-	private class ResponseCodeHtmlUnitDriver extends HtmlUnitDriver {
+	class ResponseCodeHtmlUnitDriver extends HtmlUnitDriver {
 
 		public ResponseCodeHtmlUnitDriver() {
 			super(true);
