@@ -782,7 +782,8 @@ def analyze_result_logs(module_id, test_name, variant, test_result, plan_result,
                 # We don't have a sensible value for block_msg at this point, so log the error and stop analyzing this test.
                 print(failure('Unknown block ID in results: {}'.format(blockId)))
                 print('See {}log-detail.html?log={}'.format(api_url_base, module_id))
-                print('Log entry: {}'.format(log_entry))
+                # Not the whole entry: its other fields can hold keys from the test configuration
+                print('Log entry: src={} msg={}'.format(log_entry.get('src'), log_entry.get('msg')))
                 break
         else:
             block_msg = ''
