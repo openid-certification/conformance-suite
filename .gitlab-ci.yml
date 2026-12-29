@@ -377,6 +377,21 @@ scale down env:
     - if: $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != "master" && $CI_COMMIT_BRANCH != "production" && $CI_COMMIT_BRANCH != "demo"
       when: always
 
+# separate from 'scale down env' so that cancelling that job to keep a review app running still releases its nodes
+allow review pod eviction:
+  extends: .auto-deploy
+  stage: cleanup
+  environment:
+    name: review/$CI_COMMIT_REF_NAME
+  script:
+    - check_commit_is_current
+    - auto-deploy use_kube_context || true
+    - auto-deploy ensure_namespace
+    - unprotect_pods_from_autoscaler
+  rules:
+    - if: $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != "master" && $CI_COMMIT_BRANCH != "production" && $CI_COMMIT_BRANCH != "demo"
+      when: always
+
 stop_review:
   extends: .auto-deploy
   stage: cleanup
@@ -845,6 +860,7 @@ security_test:
     IFS=$OLDIFS
 
     if [[ "$CI_COMMIT_BRANCH" != "master" && "$CI_COMMIT_BRANCH" != "demo" && "$CI_COMMIT_BRANCH" != "production" ]]; then
+      protect_pods_from_autoscaler
       # review apps only: compacting the far larger staging/demo/production EVENT_LOG could exceed the job timeout
       prune_ci_test_results
     fi
@@ -1101,6 +1117,18 @@ security_test:
   function run_ssf_test_plan() {
     echo "Running automated tests against $CONFORMANCE_SERVER"
     ../conformance-suite/.gitlab-ci/run-tests.sh --ssf-tests
+  }
+
+  function protect_pods_from_autoscaler() {
+    # set on the running pods, not in the chart: only pods deployed by a pipeline hold their node, and only until
+    # 'allow review pod eviction' clears the flag or the pods are replaced ('scale down env', 'scale up env', a restart)
+    kubectl annotate pod -n ${KUBE_NAMESPACE} --all --overwrite cluster-autoscaler.kubernetes.io/safe-to-evict=false
+  }
+
+  function unprotect_pods_from_autoscaler() {
+    # 'scale down env' runs alongside and may delete a pod mid-command
+    kubectl annotate pod -n ${KUBE_NAMESPACE} --all cluster-autoscaler.kubernetes.io/safe-to-evict- \
+      || echo "Could not clear the flag on every pod; pods that 'scale down env' deleted no longer need it"
   }
 
   function scale_down(){
