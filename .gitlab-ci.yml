@@ -623,7 +623,7 @@ security_test:
     echo "Checking if pipeline commit ${CI_COMMIT_SHA:0:10} is still HEAD of ${CI_COMMIT_REF_NAME}"
     ENCODED_REF_NAME=$(jq -rn --arg v "${CI_COMMIT_REF_NAME}" '$v|@uri')
     BRANCH_API_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/repository/branches/${ENCODED_REF_NAME}"
-    BRANCH_RESPONSE=$(curl -s --header "JOB-TOKEN: ${CI_JOB_TOKEN}" -w "\n%{http_code}" "$BRANCH_API_URL") || true
+    BRANCH_RESPONSE=$(curl -s --retry 5 --retry-delay 5 --retry-all-errors --connect-timeout 20 --header "JOB-TOKEN: ${CI_JOB_TOKEN}" -w "\n%{http_code}" "$BRANCH_API_URL") || true
     BRANCH_HTTP_CODE=$(echo "$BRANCH_RESPONSE" | tail -1)
     BRANCH_BODY=$(echo "$BRANCH_RESPONSE" | sed '$d')
     CURRENT_SHA=$(echo "$BRANCH_BODY" | jq -r '.commit.id // empty') || true
@@ -658,7 +658,7 @@ security_test:
     # jq already installed by check_commit_is_current
     url="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/environments?states=available&per_page=100&search=review/"
     res=0
-    curl -o env-list.js --silent --show-error --fail-with-body --header "JOB-TOKEN: ${CI_JOB_TOKEN}" "$url" || res=$?
+    curl -o env-list.js --silent --show-error --fail-with-body --retry 5 --retry-delay 5 --retry-all-errors --connect-timeout 20 --header "JOB-TOKEN: ${CI_JOB_TOKEN}" "$url" || res=$?
     if [ $res -ne 0 ]; then
       echo "curl of $url failed: $res"
       cat env-list.js
@@ -989,11 +989,14 @@ security_test:
     update-ca-certificates
     OS=`uname -s | tr '[:upper:]' '[:lower:]'`
     ARCH=`uname -m | tr '[:upper:]' '[:lower:]'`
-    curl -L https://github.com/docker/compose/releases/download/v2.40.3/docker-compose-$OS-$ARCH -o /usr/local/bin/docker-compose
+    curl -L --fail --retry 5 --retry-delay 5 --retry-all-errors --connect-timeout 20 https://github.com/docker/compose/releases/download/v2.40.3/docker-compose-$OS-$ARCH -o /usr/local/bin/docker-compose
     chmod +x /usr/local/bin/docker-compose
     docker-compose --version
 
-    curl https://dl.google.com/dl/cloudsdk/channels/rapid/downloads/google-cloud-cli-546.0.0-linux-x86_64.tar.gz | tar zx
+    # to a file, not a pipe: a retry part-way through a piped download would corrupt the archive
+    curl --fail --retry 5 --retry-delay 5 --retry-all-errors --connect-timeout 20 -o google-cloud-cli.tar.gz https://dl.google.com/dl/cloudsdk/channels/rapid/downloads/google-cloud-cli-546.0.0-linux-x86_64.tar.gz
+    tar zxf google-cloud-cli.tar.gz
+    rm google-cloud-cli.tar.gz
     ./google-cloud-sdk/install.sh --usage-reporting=false --path-update=true
   }
 
@@ -1003,7 +1006,7 @@ security_test:
     cd reference
     for i in $*; do
       echo "Fetching master branch latest passed pipeline results for '$i'"
-      code=$(curl --header "JOB-TOKEN: $CI_JOB_TOKEN" --silent --show-error -L --retry 5 --retry-delay 5 --retry-connrefused -o $i.zip -w '%{http_code}' "$CI_API_V4_URL/projects/${CI_PROJECT_ID}/jobs/artifacts/master/download?job=$i") || code=000
+      code=$(curl --header "JOB-TOKEN: $CI_JOB_TOKEN" --silent --show-error -L --retry 5 --retry-delay 5 --retry-all-errors --connect-timeout 20 -o $i.zip -w '%{http_code}' "$CI_API_V4_URL/projects/${CI_PROJECT_ID}/jobs/artifacts/master/download?job=$i") || code=000
       case "$code" in
         200) unzip $i.zip && rm $i.zip ;;
         # no passed master run has artifacts for this job yet; exit 16 shows the job as a warning
