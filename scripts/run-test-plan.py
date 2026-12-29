@@ -14,7 +14,7 @@ import traceback
 import urllib.parse
 import urllib.request
 
-from conformance import Conformance, ServerUnavailableError, UnrecoverableHTTPError
+from conformance import Conformance, ModuleInterruptedError, ServerUnavailableError, UnrecoverableHTTPError
 from test_plan_parser import test_plan
 
 # Track server restart detections across all test modules
@@ -33,10 +33,10 @@ class ServerUnhealthyError(Exception):
 
 
 def record_module_did_not_complete(module_with_variants):
-    # Raising here propagates into queue_worker, which exits the process
+    # Raising here propagates into queue_worker, which ends the process
     consecutive_module_failures.append(module_with_variants)
     if len(consecutive_module_failures) >= max_consecutive_failures:
-        raise ServerUnhealthyError('Aborting run: {} consecutive test modules failed to run to completion ({}) - conformance server appears to be unhealthy'.format(
+        raise ServerUnhealthyError('Aborting run: {} consecutive test modules did not run to completion ({}); the reason for each is shown above. The remaining modules were not run.'.format(
             len(consecutive_module_failures), ', '.join(consecutive_module_failures))) from None
 
 # Modules list here are deliberately not run, as they have known problems
@@ -120,6 +120,34 @@ def maybe_add_scenario_suffix_to_description(parsed_config, test_plan_obj):
     return parsed_config
 
 
+def abort_run():
+    # sys.exit() inside a queue worker task makes asyncio print 'Task exception was never retrieved' and two
+    # more tracebacks as the event loop is torn down, burying the message that explains the abort
+    for stream in (sys.stdout, sys.stderr, sys.__stdout__, sys.__stderr__):
+        stream.flush()
+    os._exit(1)
+
+
+async def print_interruption_cause(module_id):
+    # Only result, src and msg: job logs are public and an entry's other fields can hold keys from the test configuration
+    try:
+        log = await conformance.get_test_log(module_id)
+    except Exception as e:
+        print('  (could not fetch the test log to show why: {})'.format(e))
+        print()
+        return
+    causes = [entry for entry in log if entry.get('result') in ('FAILURE', 'INTERRUPTED')]
+    if not causes:
+        print('  (the test log has no FAILURE or INTERRUPTED entry)')
+    for entry in causes[-5:]:
+        msg = ' '.join(str(entry.get('msg', '')).split())
+        if len(msg) > 500:
+            msg = msg[:500] + '...'
+        label = '{:<11}'.format(entry['result'])
+        print('  {} {}: {}'.format(failure(label) if entry['result'] == 'FAILURE' else warning(label), entry.get('src'), msg))
+    print()
+
+
 async def queue_worker(q):
     while True:
         code = await q.get()
@@ -127,13 +155,14 @@ async def queue_worker(q):
             await code
         except ServerUnhealthyError as e:
             # deliberate circuit-breaker abort - the message is the whole story, no traceback
-            print(e)
-            sys.exit(1)
+            print(failure(str(e)))
+            abort_run()
         except Exception as e:
             # log and ignore all exceptions, as run_queue otherwise locks up
-            print('Exception caught in queue_worker:')
+            print()
+            print(failure('Exception caught in queue_worker:'))
             traceback.print_exc()
-            sys.exit(1)
+            abort_run()
         finally:
             q.task_done()
 
@@ -401,12 +430,14 @@ async def run_test_module(moduledict, plan_id, test_info, test_time_taken, varia
 
         except UnrecoverableHTTPError as e:
             # 401 etc — retrying won't help, abort immediately so queue_worker exits
-            print('Unrecoverable error: Test {} {} - {}'.format(module_with_variants, module_id, e))
+            print()
+            print(failure('Unrecoverable error: Test {} {} - {}'.format(module_with_variants, module_id, e)))
             raise
 
         except ServerUnavailableError as e:
-            traceback.print_exc()
-            print('Exception: Test {} {} failed to run to completion: {}'.format(module_with_variants, module_id, e))
+            print()
+            print(warning('Test {} {} failed to run to completion: {}'.format(module_with_variants, module_id, e)))
+            print()
             restart_detections.append({'module': module_with_variants, 'attempt': attempt, 'error': str(e)})
             # Discard any result zips exported by a nested op_plan during this failed attempt. The
             # retry re-runs the op_plan under a new plan id, so leaving the partial export in place
@@ -423,8 +454,14 @@ async def run_test_module(moduledict, plan_id, test_info, test_time_taken, varia
             continue
 
         except Exception as e:
-            traceback.print_exc()
-            print('Exception: Test {} {} failed to run to completion: {}'.format(module_with_variants, module_id, e))
+            if isinstance(e, ModuleInterruptedError):
+                print()
+                print(failure('Test {} {} was interrupted by the suite:'.format(module_with_variants, module_id)))
+                await print_interruption_cause(module_id)
+            else:
+                traceback.print_exc()
+                print(failure('Exception: Test {} {} failed to run to completion: {}'.format(module_with_variants, module_id, e)))
+                print()
             # Propagate any nested op_plan results even though this module failed. The nested plan
             # ran to completion and its result zip was exported and kept, so its results must be
             # analysed like any other - unlike the ServerUnavailableError path above, there is no

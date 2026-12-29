@@ -1,6 +1,6 @@
 import unittest
 
-from conformance import Conformance, ServerUnavailableError, UnrecoverableHTTPError
+from conformance import Conformance, ModuleInterruptedError, ServerUnavailableError, UnrecoverableHTTPError
 
 
 # Sentinel: a FakeResponse created without an explicit json_body raises on .json(),
@@ -89,9 +89,8 @@ class LongPollTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_raises_on_interrupted_by_default(self):
         self._set_responses([FakeResponse(200, json_body={'state': 'INTERRUPTED'})])
-        with self.assertRaises(Exception) as ctx:
+        with self.assertRaises(ModuleInterruptedError) as ctx:
             await self.c.wait_for_state('m1', ['FINISHED'])
-        self.assertNotIsInstance(ctx.exception, (ServerUnavailableError, UnrecoverableHTTPError))
         self.assertIn('INTERRUPTED', str(ctx.exception))
 
     async def test_returns_interrupted_when_explicitly_requested(self):
@@ -139,9 +138,8 @@ class LongPollTest(unittest.IsolatedAsyncioTestCase):
         self._set_responses(
             [FakeResponse(404, json_body={'error': 'test not found'})],
             info_response=FakeResponse(200, json_body={'status': 'INTERRUPTED'}))
-        with self.assertRaises(Exception) as ctx:
+        with self.assertRaises(ModuleInterruptedError) as ctx:
             await self.c.wait_for_state('m1', ['FINISHED'])
-        self.assertNotIsInstance(ctx.exception, ServerUnavailableError)
         self.assertIn('INTERRUPTED', str(ctx.exception))
 
     async def test_404_with_persisted_interrupted_returns_when_requested(self):
