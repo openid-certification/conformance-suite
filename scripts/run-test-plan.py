@@ -146,6 +146,22 @@ async def run_queue(q, parallel_jobs):
     await asyncio.gather(*workers, return_exceptions=True)
     print("workers gathered")
 
+UNRESOLVED_KEY_PLACEHOLDER = re.compile(r'\{([\w.-]+\.(?:crt|key|pem|json))\}')
+
+def substitute_key_placeholders(json_config, client_certs, config_file):
+    """Replace each {filename} with the contents of that file from the certs-keys directories."""
+    for k, v in client_certs.items():
+        json_config = json_config.replace('{' + k + '}', v)
+    missing = sorted(set(UNRESOLVED_KEY_PLACEHOLDER.findall(json_config)))
+    if missing:
+        # Name the files only: the configuration can hold keys and this ends up in the job log.
+        raise Exception(
+            "Configuration file '{}' references {}, not found in scripts/certs-keys/ or in "
+            "../conformance-suite-private/certs-keys/ - is conformance-suite-private checked out "
+            "next to this repository and up to date?".format(
+                config_file, ', '.join('{' + m + '}' for m in missing)))
+    return json_config
+
 async def run_test_plan(test_plan_obj, config_file, output_dir, client_certs):
     test_plan = test_plan_obj['test']['test_name']
     print("Running plan '{}' with configuration file '{}'".format(test_plan, config_file))
@@ -161,8 +177,7 @@ async def run_test_plan(test_plan_obj, config_file, output_dir, client_certs):
     json_config = json_config.replace('{HOSTNAME}', urllib.parse.urlsplit(os.environ['CONFORMANCE_SERVER']).hostname)
     json_config = json_config.replace('{BASEURLMTLS}', os.environ['CONFORMANCE_SERVER_MTLS'])
 
-    for k,v in client_certs.items():
-        json_config = json_config.replace('{'+ k + '}', v)
+    json_config = substitute_key_placeholders(json_config, client_certs, config_file)
 
     test_plan_name = test_plan
     variant = test_plan_obj["test"]["variants"] if "variants" in test_plan_obj["test"] else {}
@@ -1188,6 +1203,28 @@ async def main():
             cnt = f.read()
             client_certs[a_file] = cnt.replace("\n", " ")
 
+    # Certificates and keys that must not be public live in the private repository, checked out
+    # next to this one, and are referenced from configs as {filename} in the same way.
+    private_key_directory = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'conformance-suite-private', 'certs-keys')
+    if os.path.isdir(private_key_directory):
+        for a_file in sorted(os.listdir(private_key_directory)):
+            a_path = os.path.join(private_key_directory, a_file)
+            if not os.path.isfile(a_path):
+                continue
+            try:
+                with open(a_path) as f:
+                    cnt = f.read().strip()
+            except UnicodeDecodeError:
+                # a binary file (DER, PKCS#12) cannot be substituted into a JSON config
+                print('Skipping private ' + a_file + ' (not text)')
+                continue
+            print('Loading private ' + a_file)
+            if cnt.startswith('-----BEGIN'):
+                # mtls.cert and mtls.key need the PEM line structure, so keep newlines as JSON escapes
+                client_certs[a_file] = cnt.replace("\n", "\\n")
+            else:
+                client_certs[a_file] = cnt.replace("\n", " ")
+
     if dev_mode:
         token = None
     else:
@@ -1277,8 +1314,7 @@ async def main():
             json_config = f.read()
         # Apply placeholder substitutions before parsing, so configs using
         # {vp-signing-jwk.json} etc. produce valid JSON
-        for k, v in client_certs.items():
-            json_config = json_config.replace('{' + k + '}', v)
+        json_config = substitute_key_placeholders(json_config, client_certs, config_json)
         parsed_config = json.loads(json_config)
         if args.no_parallel:
             # put all jobs into same queue
