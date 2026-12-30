@@ -43,9 +43,20 @@ mongodb:
   extraFlags:
    - "--wiredTigerCacheSizeGB=0.25"
    - "--setParameter maxIndexBuildMemoryUsageMegabytes=250"
-  livenessProbe:
+  # the chart's own probe runs mongosh without --quiet, which fetches update metadata from
+  # downloads.mongodb.com on every run
+  customLivenessProbe:
+    exec:
+      command:
+        - mongosh
+        - --quiet
+        - --port
+        - "27017"
+        - --eval
+        - db.adminCommand('ping')
     initialDelaySeconds: 30
     periodSeconds: 60
+    timeoutSeconds: 10
     failureThreshold: 60
   readinessProbe:
     enabled: false
