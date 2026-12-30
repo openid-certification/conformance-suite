@@ -13,6 +13,27 @@ application:
   path_slug: ""
 nodeSelector: {}
 tolerations: {}
+networkPolicy:
+  enabled: true
+  # Each list replaces the entire set of Kubernetes NetworkPolicy peers.
+  # An empty list omits the corresponding rules.
+  dnsPeers:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+  # The ingress controller pods. They are the only source allowed to reach
+  # the suite, and the suite's calls to its own public URLs can arrive at
+  # them directly.
+  ingressPeers:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: nginx-ingress
+      podSelector:
+        matchLabels:
+          app: nginx-ingress
 service:
   enabled: true
   name: web
