@@ -34,12 +34,14 @@ import net.openid.conformance.mcp.condition.BuildMcpServerDiscoverRequest;
 import net.openid.conformance.mcp.condition.BuildMcpToolsCallRequest;
 import net.openid.conformance.mcp.condition.BuildMcpToolsListRequest;
 import net.openid.conformance.mcp.condition.CallMcpEndpoint;
+import net.openid.conformance.mcp.condition.CheckMcpResponseForInsufficientScope;
 import net.openid.conformance.mcp.condition.DiscoverMcpAuthorizationServerMetadata;
 import net.openid.conformance.mcp.condition.EnsureMcpNotificationAccepted;
 import net.openid.conformance.mcp.condition.EnsureMcpUnauthenticatedResponseIs401;
 import net.openid.conformance.mcp.condition.ExtractMcpWwwAuthenticateChallenge;
 import net.openid.conformance.mcp.condition.FetchMcpProtectedResourceMetadata;
 import net.openid.conformance.mcp.condition.SetMcpScopeFromChallengeOrMetadata;
+import net.openid.conformance.mcp.condition.SetMcpScopeFromStepUpChallenge;
 import net.openid.conformance.mcp.condition.ValidateMcpAuthorizationResponseIss;
 import net.openid.conformance.mcp.condition.ValidateMcpInitializeResult;
 import net.openid.conformance.mcp.condition.ValidateMcpJsonRpcResponse;
@@ -62,7 +64,8 @@ import net.openid.conformance.variant.VariantParameters;
  * The suite acting as an MCP client against an MCP server (and its authorization server) under
  * test: unauthenticated probe → 401 challenge → protected resource metadata → authorization
  * server metadata → authorization code + PKCE S256 with `resource` → token → MCP requests over
- * Streamable HTTP for the pinned protocol revision.
+ * Streamable HTTP for the pinned protocol revision. If tools/call draws a 403 insufficient_scope
+ * challenge, the suite steps up (re-authorizes with the challenged scope) once and retries it.
  *
  * The client is pre-registered at the authorization server; `client.client_id` (and `client.jwks`
  * for private_key_jwt) come from the test configuration. The redirect URI the suite uses is shown
@@ -79,6 +82,9 @@ import net.openid.conformance.variant.VariantParameters;
 	"client.jwks"
 })
 public abstract class AbstractMcpClientTestModule extends AbstractRedirectServerTestModule {
+
+	/** Set once tools/call has drawn an insufficient_scope challenge and a second authorization is under way. */
+	private boolean stepUpInProgress = false;
 
 	@Override
 	public void configure(JsonObject config, String baseUrl, String externalUrlOverride, String baseMtlsUrl) {
@@ -141,13 +147,18 @@ public abstract class AbstractMcpClientTestModule extends AbstractRedirectServer
 		callAndStopOnFailure(CreateRandomStateValue.class);
 		callAndStopOnFailure(CreateAuthorizationEndpointRequestFromClientInformation.class);
 		callAndStopOnFailure(SetMcpScopeFromChallengeOrMetadata.class, "MCP-AUTHZ-scope-selection-strategy");
+		finishAuthorizationRequestAndRedirect();
+		eventLog.endBlock();
+	}
+
+	/** State, response_type, PKCE, resource, then the redirect; shared by the first and step-up rounds. */
+	private void finishAuthorizationRequestAndRedirect() {
 		callAndStopOnFailure(AddStateToAuthorizationEndpointRequest.class);
 		callAndStopOnFailure(SetAuthorizationEndpointRequestResponseTypeToCode.class);
 		call(sequence(SetupPkceAndAddToAuthorizationRequest.class));
 		callAndStopOnFailure(AddResourceToAuthorizationEndpointRequest.class, "MCP-AUTHZ-resource-parameter-implementation", "RFC8707-2.1");
 		callAndStopOnFailure(BuildPlainRedirectToAuthorizationEndpoint.class);
 		performRedirect();
-		eventLog.endBlock();
 	}
 
 	/**
@@ -170,6 +181,32 @@ public abstract class AbstractMcpClientTestModule extends AbstractRedirectServer
 		callAndStopOnFailure(CheckStateInAuthorizationResponse.class);
 		callAndStopOnFailure(ExtractAuthorizationCodeFromAuthorizationResponse.class);
 
+		exchangeCodeForToken();
+		env.putBoolean("mcp_send_access_token", true);
+
+		if (stepUpInProgress) {
+			// MCP-AUTHZ-step-up-authorization-flow step 4: retry the original request with the new token
+			eventLog.startBlock("MCP tools/call (retry with stepped-up token)");
+			callToolAndValidate();
+			eventLog.endBlock();
+			fireTestFinished();
+			return;
+		}
+
+		if (isModern()) {
+			modernMcpFlow();
+		} else {
+			legacyMcpFlow();
+		}
+		if (stepUpInProgress) {
+			// tools/call drew an insufficient_scope challenge; the step-up redirect has been issued and
+			// the test is waiting for the second callback, which will finish it
+			return;
+		}
+		fireTestFinished();
+	}
+
+	private void exchangeCodeForToken() {
 		eventLog.startBlock("Token endpoint");
 		callAndStopOnFailure(CreateTokenEndpointRequestForAuthorizationCodeGrant.class);
 		callAndStopOnFailure(AddCodeVerifierToTokenEndpointRequest.class, "RFC7636-4.5");
@@ -189,14 +226,6 @@ public abstract class AbstractMcpClientTestModule extends AbstractRedirectServer
 		callAndContinueOnFailure(CheckTokenTypeIsBearer.class, ConditionResult.FAILURE, "MCP-AUTHZ-token-requirements");
 		callAndStopOnFailure(ExtractAccessTokenFromTokenResponse.class);
 		eventLog.endBlock();
-
-		env.putBoolean("mcp_send_access_token", true);
-		if (isModern()) {
-			modernMcpFlow();
-		} else {
-			legacyMcpFlow();
-		}
-		fireTestFinished();
 	}
 
 	/**
@@ -241,8 +270,48 @@ public abstract class AbstractMcpClientTestModule extends AbstractRedirectServer
 		eventLog.startBlock("MCP tools/call");
 		callAndStopOnFailure(BuildMcpToolsCallRequest.class);
 		callAndStopOnFailure(CallMcpEndpoint.class, "MCP-HTTP-standard-request-headers");
+		callAndStopOnFailure(CheckMcpResponseForInsufficientScope.class, "MCP-AUTHZ-runtime-insufficient-scope-errors");
+		if (Boolean.TRUE.equals(env.getBoolean(CheckMcpResponseForInsufficientScope.FLAG))) {
+			eventLog.endBlock();
+			stepUpAuthorization();
+			return;
+		}
+		validateToolsCallResponse();
+		eventLog.endBlock();
+	}
+
+	/**
+	 * MCP-AUTHZ-step-up-authorization-flow: the token the first authorization produced does not
+	 * cover tools/call, so re-authorize with the scope the 403 challenge named and (in
+	 * processCallback) retry the call. One step-up only: the specification says to retry "no more
+	 * than a few times", and a second insufficient_scope for the same operation after the server
+	 * has been given exactly the scope it asked for is a server defect, not something to work
+	 * around.
+	 */
+	private void stepUpAuthorization() {
+		stepUpInProgress = true;
+		eventLog.startBlock("Step-up authorization request");
+		callAndStopOnFailure(CreateRandomStateValue.class);
+		callAndStopOnFailure(CreateAuthorizationEndpointRequestFromClientInformation.class);
+		callAndStopOnFailure(SetMcpScopeFromStepUpChallenge.class, "MCP-AUTHZ-step-up-authorization-flow", "MCP-AUTHZ-scope-selection-strategy");
+		finishAuthorizationRequestAndRedirect();
+		eventLog.endBlock();
+	}
+
+	/** The retried tools/call after step-up; a second insufficient_scope here is a failure. */
+	private void callToolAndValidate() {
+		callAndStopOnFailure(BuildMcpToolsCallRequest.class);
+		callAndStopOnFailure(CallMcpEndpoint.class, "MCP-HTTP-standard-request-headers");
+		callAndStopOnFailure(CheckMcpResponseForInsufficientScope.class, "MCP-AUTHZ-runtime-insufficient-scope-errors");
+		if (Boolean.TRUE.equals(env.getBoolean(CheckMcpResponseForInsufficientScope.FLAG))) {
+			throw new TestFailureException(getId(), "The MCP server answered insufficient_scope again after the client obtained a token with exactly the scope the first challenge asked for ("
+				+ env.getString("mcp_requested_scope") + "); the server's challenge does not name the scopes the operation needs (MCP-AUTHZ-runtime-insufficient-scope-errors)");
+		}
+		validateToolsCallResponse();
+	}
+
+	private void validateToolsCallResponse() {
 		callAndStopOnFailure(ValidateMcpJsonRpcResponse.class, "MCP-BASIC-responses");
 		callAndContinueOnFailure(ValidateMcpToolsCallResult.class, ConditionResult.FAILURE, "MCP-TOOLS-calling-tools");
-		eventLog.endBlock();
 	}
 }

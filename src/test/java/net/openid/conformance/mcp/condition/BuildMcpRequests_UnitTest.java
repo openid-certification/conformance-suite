@@ -98,6 +98,46 @@ public class BuildMcpRequests_UnitTest {
 	}
 
 	@Test
+	public void toolsCallArgumentsFollowTheToolsInputSchema() {
+		// a tool whose only required argument is not called "text" (as seen at an interop partner)
+		env.putString("mcp_protocol_version", "2025-11-25");
+		env.putString("mcp_tool_name", "governed_echo");
+		env.putObject("mcp_tool", McpTestData.json("{\"name\":\"governed_echo\",\"inputSchema\":{\"type\":\"object\","
+			+ "\"properties\":{\"message\":{\"type\":\"string\"},\"count\":{\"type\":\"integer\"},\"loud\":{\"type\":\"boolean\"},"
+			+ "\"mode\":{\"type\":\"string\",\"enum\":[\"fast\",\"slow\"]},\"optional\":{\"type\":\"string\"}},"
+			+ "\"required\":[\"message\",\"count\",\"loud\",\"mode\"]}}"));
+		prepare(new BuildMcpToolsCallRequest()).execute(env);
+		JsonObject arguments = env.getObject("mcp_outgoing_request").getAsJsonObject("params").getAsJsonObject("arguments");
+		assertThat(OIDFJSON.getString(arguments.get("message"))).isEqualTo(BuildMcpToolsCallRequest.TEST_ARGUMENT);
+		assertThat(OIDFJSON.getInt(arguments.get("count"))).isEqualTo(1);
+		assertThat(OIDFJSON.getBoolean(arguments.get("loud"))).isTrue();
+		assertThat(OIDFJSON.getString(arguments.get("mode"))).isEqualTo("fast");
+		assertThat(arguments.has("optional")).isFalse();
+		assertThat(arguments.has("text")).isFalse();
+	}
+
+	@Test
+	public void toolsCallWithNoRequiredListFillsFirstStringProperty() {
+		env.putString("mcp_protocol_version", "2025-11-25");
+		env.putString("mcp_tool_name", "echo");
+		env.putObject("mcp_tool", McpTestData.json("{\"name\":\"echo\",\"inputSchema\":{\"type\":\"object\","
+			+ "\"properties\":{\"n\":{\"type\":\"integer\"},\"msg\":{\"type\":\"string\"}}}}"));
+		prepare(new BuildMcpToolsCallRequest()).execute(env);
+		JsonObject arguments = env.getObject("mcp_outgoing_request").getAsJsonObject("params").getAsJsonObject("arguments");
+		assertThat(arguments.keySet()).containsExactly("msg");
+	}
+
+	@Test
+	public void toolsCallWithNoPropertiesSendsEmptyArguments() {
+		env.putString("mcp_protocol_version", "2025-11-25");
+		env.putString("mcp_tool_name", "ping");
+		env.putObject("mcp_tool", McpTestData.json("{\"name\":\"ping\",\"inputSchema\":{\"type\":\"object\"}}"));
+		prepare(new BuildMcpToolsCallRequest()).execute(env);
+		JsonObject arguments = env.getObject("mcp_outgoing_request").getAsJsonObject("params").getAsJsonObject("arguments");
+		assertThat(arguments.isEmpty()).isTrue();
+	}
+
+	@Test
 	public void missingProtocolVersionFails() {
 		assertThrows(ConditionError.class, () -> prepare(new BuildMcpServerDiscoverRequest()).execute(env));
 	}
