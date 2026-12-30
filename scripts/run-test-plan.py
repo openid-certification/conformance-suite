@@ -57,8 +57,9 @@ class timestamp_filter:
     pending_output = ''
     def write(self, message):
         output = self.pending_output + message
-        (output, not_used, self.pending_output) =  output.rpartition('\n')
-        if output != '':
+        (output, newline, self.pending_output) =  output.rpartition('\n')
+        # test for the newline, not for text before it, so that print() gives a blank line
+        if newline:
             timestamp = time.strftime("%Y-%m-%d %X")
             output = timestamp + " " + output.replace("\n", "\n"+timestamp+" ")
             print(output, file=sys.__stdout__)
