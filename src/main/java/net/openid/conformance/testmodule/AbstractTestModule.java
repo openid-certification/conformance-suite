@@ -1458,6 +1458,12 @@ public abstract class AbstractTestModule implements TestModule, DataUtils {
 	}
 
 	protected void waitForPlaceholders() {
+		if (imageService.getRemainingPlaceholders(getId(), true).isEmpty()
+			&& imageService.getFilledPlaceholders(getId(), true).isEmpty()) {
+			// nothing would ever wake the watcher below
+			throw new TestFailureException(getId(), "waitForPlaceholders() was called but the test has not created any placeholders. This is a bug in the test module.");
+		}
+
 		// set up a listener to wait for either an error callback or an image upload
 		executionManager.runInBackground(() -> {
 			// every fill signals placeholderFilledSignal, so the periodic check is only a safety net
