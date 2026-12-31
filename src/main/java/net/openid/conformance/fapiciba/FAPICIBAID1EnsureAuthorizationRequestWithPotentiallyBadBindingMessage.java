@@ -48,6 +48,12 @@ public class FAPICIBAID1EnsureAuthorizationRequestWithPotentiallyBadBindingMessa
 		// ask the user to upload a screenshot/photo of the binding message being correctly displayed when the server authenticates successfully
 		callAndContinueOnFailure(ExpectBindingMessageCorrectDisplay.class, Condition.ConditionResult.FAILURE, "CIBA-7.1");
 
+		if (env.getString("binding_message_display_placeholder") == null) {
+			// an automated run has no authentication device to photograph, so there is no upload to wait for
+			fireTestFinished();
+			return;
+		}
+
 		setStatus(Status.WAITING);
 
 		waitForPlaceholders();
