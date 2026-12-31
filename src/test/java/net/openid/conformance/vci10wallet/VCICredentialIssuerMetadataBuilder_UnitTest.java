@@ -22,6 +22,11 @@ public class VCICredentialIssuerMetadataBuilder_UnitTest {
 	}
 
 	private VCICredentialIssuerMetadataBuilder.Config config(Integer batchSize) {
+		return config(false, true, batchSize);
+	}
+
+	private VCICredentialIssuerMetadataBuilder.Config config(boolean encryptionEnabled,
+			boolean responseCompressionAdvertised, Integer batchSize) {
 		return new VCICredentialIssuerMetadataBuilder.Config(
 			"credential",
 			"nonce",
@@ -30,7 +35,8 @@ public class VCICredentialIssuerMetadataBuilder_UnitTest {
 			false,
 			true,
 			true,
-			false,
+			encryptionEnabled,
+			responseCompressionAdvertised,
 			batchSize);
 	}
 
@@ -48,5 +54,25 @@ public class VCICredentialIssuerMetadataBuilder_UnitTest {
 		JsonObject metadata = VCICredentialIssuerMetadataBuilder.buildCredentialIssuerMetadata(env, config(null));
 
 		assertFalse(metadata.has("batch_credential_issuance"));
+	}
+
+	@Test
+	public void testBuild_advertisesResponseCompressionWhenEnabled() {
+		env.putObject("vci", "credential_request_encryption_public_jwks", new JsonObject());
+
+		JsonObject metadata = VCICredentialIssuerMetadataBuilder.buildCredentialIssuerMetadata(env, config(true, true, null));
+
+		assertTrue(metadata.getAsJsonObject("credential_response_encryption").has("zip_values_supported"));
+	}
+
+	@Test
+	public void testBuild_omitsResponseCompressionWhenNotAdvertised() {
+		env.putObject("vci", "credential_request_encryption_public_jwks", new JsonObject());
+
+		JsonObject metadata = VCICredentialIssuerMetadataBuilder.buildCredentialIssuerMetadata(env, config(true, false, null));
+
+		JsonObject responseEncryption = metadata.getAsJsonObject("credential_response_encryption");
+		assertFalse(responseEncryption.has("zip_values_supported"));
+		assertTrue(responseEncryption.has("enc_values_supported"));
 	}
 }

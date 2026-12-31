@@ -552,10 +552,20 @@ public abstract class AbstractVCIWalletTest extends net.openid.conformance.fapi2
 					notificationsSupportEnabled,
 					/* deferredEnabled */ true,
 					vciCredentialEncryption == VCICredentialEncryption.ENCRYPTED,
+					advertiseResponseCompression(),
 					getAdvertisedBatchSize()));
 		} catch (IllegalStateException e) {
 			throw new TestFailureException(getId(), e.getMessage());
 		}
+	}
+
+	/**
+	 * Whether credential_response_encryption in the credential issuer metadata lists
+	 * zip_values_supported. A module that returns false emulates an issuer without response
+	 * compression, which a wallet must not ask to compress the credential response.
+	 */
+	protected boolean advertiseResponseCompression() {
+		return true;
 	}
 
 	/**
