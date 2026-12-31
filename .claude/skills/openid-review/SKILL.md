@@ -52,6 +52,13 @@ Concentrate on findings related to changes made on the branch — flag pre-exist
 - American English throughout (e.g., "authorization" not "authorisation")
 - **TLS certificate failures**: if new code handles TLS errors, verify it does not hard-fail on certificate rejections — the test should accept refusals at the SSL/TLS layer or HTML error responses where JSON is expected (warn, not fail)
 - **Emulator vs validator**: a check weakened or removed so the suite's own emulator passes a CI pairing is a finding; the fix is an emulator change or an expected-failures entry. Conversely, don't ask for spec-conformance work on the emulated side unless a pairing needs it
+- **Counterpart role**: two certified implementations must work with each other, so a change to what one role's tests accept, reject or exercise changes what the counterpart role's tests must enforce (see "Counterpart role" in AGENTS.md). Check this actively for every behaviour change in the diff, including changes to an emulator made only to keep a pairing passing:
+  1. State what the change now lets the implementation under test do, or requires of it (e.g. "an OP may reject a request object signed with an algorithm it did not list").
+  2. Derive what that demands of the counterpart (e.g. "an RP must only sign request objects with a listed algorithm") and read the clause that binds the counterpart.
+  3. Open the counterpart's test package (`vci10issuer` ↔ `vci10wallet`, `vp1finalverifier` ↔ `vp1finalwallet`, server ↔ client modules and `condition/as` ↔ `condition/client`) and find the code that receives or produces the same element: grep for the field or header name, don't assume.
+  4. If the counterpart's tests accept what a real counterpart must not send, or never exercise what it must now cope with, that is an important finding unless the branch adds the check or the MR links an issue for it. A green suite-vs-suite pairing is not evidence: the suite's own emulator only sends what the other side advertises.
+
+  Report the result of this check in the review even when it finds nothing, naming the counterpart files you read
 
 ### Frontend Changes
 - Frontend changes must follow `frontend/README.md`: `npm run test:ci` for JS/component changes, targeted Playwright E2E for changed static pages under `src/main/resources/static/`, and `test-storybook` when components, stories, play functions, or a11y-relevant behavior change.
