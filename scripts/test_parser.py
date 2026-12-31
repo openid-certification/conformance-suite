@@ -139,7 +139,8 @@ class ParserTestCase(unittest.TestCase):
         cmd_line += " fapi1-advanced-final-client-test-plan config_file.json"
         test_config = command_line_syntax.parse_string(cmd_line)
         self.assertEqual(len(test_config), 3)
-        self.assertEqual(test_config["test"]["config_file"], "config_file.json")
+        for plan in test_config:
+            self.assertEqual(plan["test"]["config_file"], "config_file.json")
 
 
 
