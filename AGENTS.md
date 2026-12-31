@@ -311,6 +311,18 @@ The suite plays two roles in every module: it **validates** the implementation u
 - The emulated side only needs to be good enough to drive the implementation under test through the scenario. It is frequently non-compliant on purpose (bad signatures, wrong nonces, missing certificates, replayed tokens) because that is the test. Don't spend effort making the emulator fully conformant, and don't add validation of the emulator's own output.
 - Never relax a validator because our own emulator would not pass it. If a suite-vs-suite CI pairing fails on a correct check, fix the emulator or add an expected-failures entry (see "OP-vs-RP Pairing"); do not weaken the check.
 
+### Counterpart role
+
+Certification is only worth something if two certified implementations work with each other. Most requirements bind both ends of an exchange, so a change to what one role's tests accept, reject or exercise changes what the other role's tests have to enforce. If the issuer tests now pass an issuer that rejects a request parameter it did not advertise, then a wallet that sends that parameter anyway will fail against a certified issuer, and the wallet tests must not certify it.
+
+When you add, fix or relax a check for one role (issuer, OP, verifier), find the same requirement in the tests for the counterpart role (wallet, RP) before the change is done:
+
+- Read the clause again from the counterpart's point of view: what may it send, and what must it cope with, given the behaviour this change now permits or requires?
+- Find where the emulator in the counterpart's tests receives or produces that element. If it accepts something the spec does not let the real implementation send, or never exercises a behaviour the real implementation must now cope with, add the check or the behaviour.
+- If that is too much for the same MR, file an issue for the counterpart and link it from the MR description. Don't leave it unrecorded.
+
+This is about validating the implementation under test in the counterpart's tests. It does not conflict with "Emulated side vs side under test": the emulator still does not need to be conformant, and its own output still is not validated. Suite-vs-suite pairings will not find these gaps, because the suite's own emulator only sends what the other side advertises.
+
 ### Skips vs failures
 
 `fireTestSkipped` is only for cases where the tester or the server declared a feature out of play that is optional **under the selected profile** (RSA keys not configured, PAR not advertised, optional `state` omitted by the client). A skip must never let an implementer certify without the mandatory behaviour under test having been exercised.
