@@ -143,6 +143,7 @@ import net.openid.conformance.vci10wallet.condition.VCICreateDeferredCredentialR
 import net.openid.conformance.vci10wallet.condition.VCIDecryptCredentialRequest;
 import net.openid.conformance.vci10wallet.condition.VCIEncryptCredentialResponse;
 import net.openid.conformance.vci10wallet.condition.VCIEnsureBearerAccessTokenNotInParams;
+import net.openid.conformance.vci10wallet.condition.VCIEnsureCredentialRequestCompressionIsAdvertised;
 import net.openid.conformance.vci10wallet.condition.VCIEnsureCredentialRequestEncryptedIfResponseEncryptionRequested;
 import net.openid.conformance.vci10wallet.condition.VCIEnsureLocationsMatchesCredentialIssuerWhenAuthorizationServersAdvertised;
 import net.openid.conformance.vci10wallet.condition.VCIEnsureCredentialRequestUsesApplicationJson;
@@ -1034,6 +1035,10 @@ public abstract class AbstractVCIWalletTest extends net.openid.conformance.fapi2
 			if (errorResponse != null) {
 				return errorResponse;
 			}
+			errorResponse = callAndContinueOnFailureOrReturnErrorResponse(VCIEnsureCredentialRequestCompressionIsAdvertised.class, ConditionResult.FAILURE, "OID4VCI-1FINAL-12.2.4");
+			if (errorResponse != null) {
+				return errorResponse;
+			}
 		} else {
 			errorResponse = callAndContinueOnFailureOrReturnErrorResponse(VCIEnsureCredentialRequestUsesApplicationJson.class, ConditionResult.FAILURE, "OID4VCI-1FINAL-8.2");
 			if (errorResponse != null) {
@@ -1134,7 +1139,7 @@ public abstract class AbstractVCIWalletTest extends net.openid.conformance.fapi2
 
 		if (vciCredentialEncryption == VCICredentialEncryption.ENCRYPTED) {
 			// Encrypt the response if wallet requested encryption
-			ResponseEntity<?> encryptionErrorResponse = callAndContinueOnFailureOrReturnErrorResponse(VCIEncryptCredentialResponse.class, ConditionResult.FAILURE, "OID4VCI-1FINAL-10", "OID4VCI-1FINAL-8.3.1.2");
+			ResponseEntity<?> encryptionErrorResponse = callAndContinueOnFailureOrReturnErrorResponse(VCIEncryptCredentialResponse.class, ConditionResult.FAILURE, "OID4VCI-1FINAL-10", "OID4VCI-1FINAL-8.3.1.2", "OID4VCI-1FINAL-12.2.4");
 			if (encryptionErrorResponse != null) {
 				return encryptionErrorResponse;
 			}
@@ -1398,6 +1403,10 @@ public abstract class AbstractVCIWalletTest extends net.openid.conformance.fapi2
 			if (errorResponse != null) {
 				return errorResponse;
 			}
+			errorResponse = callAndContinueOnFailureOrReturnErrorResponse(VCIEnsureCredentialRequestCompressionIsAdvertised.class, ConditionResult.FAILURE, "OID4VCI-1FINAL-12.2.4");
+			if (errorResponse != null) {
+				return errorResponse;
+			}
 		} else {
 			errorResponse = callAndContinueOnFailureOrReturnErrorResponse(VCIEnsureCredentialRequestUsesApplicationJson.class, ConditionResult.FAILURE, "OID4VCI-1FINAL-9.1");
 			if (errorResponse != null) {
@@ -1433,7 +1442,7 @@ public abstract class AbstractVCIWalletTest extends net.openid.conformance.fapi2
 		callAndStopOnFailure(ClearAccessTokenFromRequest.class);
 
 		// Encrypt the response if wallet requested encryption
-		ResponseEntity<?> encryptionErrorResponse = callAndContinueOnFailureOrReturnErrorResponse(VCIEncryptCredentialResponse.class, ConditionResult.FAILURE, "OID4VCI-1FINAL-10", "OID4VCI-1FINAL-8.3.1.2");
+		ResponseEntity<?> encryptionErrorResponse = callAndContinueOnFailureOrReturnErrorResponse(VCIEncryptCredentialResponse.class, ConditionResult.FAILURE, "OID4VCI-1FINAL-10", "OID4VCI-1FINAL-8.3.1.2", "OID4VCI-1FINAL-12.2.4");
 		if (encryptionErrorResponse != null) {
 			return encryptionErrorResponse;
 		}

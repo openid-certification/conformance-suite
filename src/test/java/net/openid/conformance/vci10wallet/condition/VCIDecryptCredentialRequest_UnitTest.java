@@ -74,6 +74,8 @@ public class VCIDecryptCredentialRequest_UnitTest {
 		assertNotNull(bodyJson);
 		assertEquals("UniversityDegreeCredential",
 			OIDFJSON.getString(bodyJson.get("credential_configuration_id")));
+
+		assertEquals("A256GCM", env.getString("credential_request_jwe", "jwe_header.enc"));
 	}
 
 	@Test
