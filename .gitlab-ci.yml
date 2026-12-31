@@ -823,13 +823,13 @@ security_test:
     wait_for_mongo_pod
     echo "Using pod: $MONGO_POD"
     echo -n "Connecting to mongodb"
-    while ! kubectl -n ${KUBE_NAMESPACE} exec $MONGO_POD -- mongosh mongodb://localhost/test_suite --eval "db.version()" > /dev/null 2>&1; do echo -n .; sleep 1; done; echo
+    while ! kubectl -n ${KUBE_NAMESPACE} exec $MONGO_POD -- mongosh --quiet mongodb://localhost/test_suite --eval "db.version()" > /dev/null 2>&1; do echo -n .; sleep 1; done; echo
     # despite the db.version check we've seen instances of the insert failing - give it an extra few seconds to settle
     sleep 2
     echo "Inserting CI token"
     CI_TOKEN=$( dd bs=64 count=1 < /dev/urandom | base64 - | tr -d '\n=' )
     kubectl -n ${KUBE_NAMESPACE} exec $MONGO_POD -- \
-      mongosh mongodb://localhost/test_suite --eval \
+      mongosh --quiet mongodb://localhost/test_suite --eval \
         "db.API_TOKEN.updateOne({ _id: \"ci_token\" }, { \$set: { _id: \"ci_token\", owner: { sub: \"ci\", iss: \"${CI_ENVIRONMENT_URL}\" }, info: {}, token: \"${CI_TOKEN}\", expires: null } }, { upsert: true })"
     echo "Inserting preset tokens"
     OLDIFS=$IFS
@@ -840,7 +840,7 @@ security_test:
       document=$(echo $token | cut -d "," -f 2- )
 
       kubectl -n ${KUBE_NAMESPACE} exec $MONGO_POD -- \
-        mongosh mongodb://localhost/test_suite --eval \
+        mongosh --quiet mongodb://localhost/test_suite --eval \
           "db.API_TOKEN.updateOne($filter, { \$set: $document }, { upsert: true })"
     done
     IFS=$OLDIFS
@@ -857,7 +857,55 @@ security_test:
     # Note that this means the token is available to download from the pipeline artifacts - this isn't great, but equally the token doesn't give access to anything really important
     echo "CONFORMANCE_TOKEN=$CI_TOKEN" >> deploy.env
 
+    check_network_policy "deploy/$name"
+
     echo "Deployed to: $CI_ENVIRONMENT_URL"
+  }
+
+  # prints open or blocked for a TCP connection from pod $1 to host $2 port $3, or error if the probe did not run.
+  # The host cluster-api is the API server's service address, which needs no DNS lookup.
+  function pod_tcp() {
+    result=$(kubectl -n "$KUBE_NAMESPACE" exec "$1" -- bash -c '
+      host=${1/#cluster-api/$KUBERNETES_SERVICE_HOST}
+      [ -n "$host" ] || exit 1
+      if timeout 3 bash -c "</dev/tcp/$host/$2" 2> /dev/null; then echo open; else echo blocked; fi
+      ' probe "$2" "$3" 2> /dev/null) || result=error
+    case "$result" in
+      open|blocked) echo "$result" ;;
+      *) echo error ;;
+    esac
+  }
+
+  function expect_pod_tcp() {
+    want="$1"; desc="$2"; shift 2
+    # a new policy can take a few seconds to reach the node
+    for attempt in 1 2 3 4 5 6; do
+      got=$(pod_tcp "$@")
+      [ "$got" == "$want" ] && break
+      sleep 5
+    done
+    echo "network policy: $desc: $got (expected $want)"
+    [ "$got" == "$want" ] || NETWORK_POLICY_OK=false
+  }
+
+  function check_network_policy() {
+    suite_pod="$1"
+    NETWORK_POLICY_OK=true
+    wait_for_mongo_pod
+    expect_pod_tcp open "suite to its mongodb" "$suite_pod" "${CI_ENVIRONMENT_SLUG}-mongodb" 27017
+    expect_pod_tcp blocked "suite to the cluster API" "$suite_pod" cluster-api 443
+    expect_pod_tcp open "mongodb to itself" "$MONGO_POD" localhost 27017
+    expect_pod_tcp blocked "mongodb to the cluster API" "$MONGO_POD" cluster-api 443
+    # the mongodb pod has no network access, so its liveness probe must pass without any
+    mapfile -t probe < <(kubectl -n "$KUBE_NAMESPACE" get pod "$MONGO_POD" -o jsonpath='{range .spec.containers[0].livenessProbe.exec.command[*]}{@}{"\n"}{end}')
+    probe_timeout=$(kubectl -n "$KUBE_NAMESPACE" get pod "$MONGO_POD" -o jsonpath='{.spec.containers[0].livenessProbe.timeoutSeconds}')
+    if kubectl -n "$KUBE_NAMESPACE" exec "$MONGO_POD" -- timeout "${probe_timeout:-1}" "${probe[@]}" > /dev/null 2>&1; then got=passed; else got=failed; fi
+    echo "network policy: mongodb liveness probe within ${probe_timeout}s: $got (expected passed)"
+    [ "$got" == "passed" ] || NETWORK_POLICY_OK=false
+    if [ "$NETWORK_POLICY_OK" != "true" ]; then
+      echo "The chart's network policies are not working as expected; see chart/README.md"
+      exit 1
+    fi
   }
 
   function get_mongo_pod() {
