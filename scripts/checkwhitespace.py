@@ -39,6 +39,7 @@ config_ignore = [
     # library/specs/manifest.json records their sha256.
     'library/specs/ietf/',
     'library/specs/openid/',
+    'library/specs/cmf/',
     # Playwright snapshot files captured via toMatchSnapshot() / toMatchAriaSnapshot().
     # The serialiser preserves trailing whitespace from the rendered DOM and
     # writes files without a trailing newline; both shapes are required for

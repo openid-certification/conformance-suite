@@ -1,0 +1,250 @@
+v1.1.0 - Dynamic Client Registration
+
+1.  Descripción general
+
+El Dynamic Client Registration (DCR) permite que las aplicaciones cliente (PSBI, PSIP) se registren dinámicamente ante un Authorization Server (IPI, IPC), obteniendo credenciales y metadatos de configuración de forma automatizada y segura.
+
+El DCR habilita el onboarding estandarizado entre participantes dentro del Sistema de Finanzas Abiertas (SFA), evitando procesos manuales y garantizando la coherencia con el Directorio de Participantes y el Perfil de Seguridad FAPI 2.0.
+
+La implementación deberá seguir los estándares definidos en los RFC 7591 (protocolo de registro) y RFC 7592 (gestión y actualización del registro), adaptados a los requisitos regulatorios chilenos.
+
+2.  Referencias normativas
+
+| Estándar / Fuente | Descripción |
+| RFC 7591 | OAuth 2.0 Dynamic Client Registration Protocol |
+| RFC 7592 | OAuth 2.0 Dynamic Client Registration Management Protocol |
+| FAPI 2.0 Security Profile – OpenID Foundation | Define los requisitos de autenticación, firma, y transporte seguro aplicables al flujo DCR. |
+| RFC 6749 / 8705 / 7519 | Base OAuth 2.0, Mutual TLS y JWT. |
+| NCG 514 (Anexo 3) – CMF | Disposiciones técnicas para APIs y mecanismos de registro de clientes en el SFA. |
+
+3.  Objetivos del DCR
+
+  - Estandarizar el registro, actualización y revocación de clientes.
+
+  - Asociar de manera unívoca cada software client con su organización registrada en el Directorio.
+
+  - Habilitar una validación criptográfica de la identidad del solicitante mediante software statements assertion (SSA).
+
+  - Permitir la actualización automatizada de atributos y certificados del cliente, sin intervención manual.
+
+  - Garantizar trazabilidad y cumplimiento del perfil FAPI 2.0.
+
+4.  Flujos principales del DCR
+
+4.1.  Registro inicial (RFC 7591)
+
+El cliente se registra en el Authorization Server de la IPI/IPC mediante una solicitud HTTPS autenticada con mTLS (tls_client_auth), que incluye el software_statement firmado por el Directorio de Participantes:
+
+5.  Flujo de registro DCR - POST /register
+
+Campos del SSA utilizados en el registro
+
+El Authorization Server toma del SSA los siguientes campos para registrar al cliente:
+
+| Campo del SSA | Uso en el registro |
+| software_redirect_uris | URIs de redirección del cliente. |
+| software_jwks_uri | URI del JWKS del cliente. Debe ser https. |
+| software_client_id | Identificador del software en el Directorio. |
+| org_number | Identificador de la organización. Debe coincidir con el serialNumber del certificado del cliente. |
+| org_role | Rol del participante (PSBI o PSIP). |
+| org_status | Estado de la organización en el Directorio. |
+| software_client_name | Nombre del software; se usa como client_name si no se informa. |
+| iat | Fecha de emisión del SSA. |
+
+Reglas de los campos de la solicitud
+
+Obligatorios:
+
+  - software_statement
+
+  - token_endpoint_auth_method: (con valor obligatorio de "tls_client_auth")
+
+Valor fijo:
+
+Los campos siguientes si no se informan se configuran con los siguientes valores. Y si se informan con un valor diferente el DCR devolverá error.
+
+  - id_token_signed_response_alg: "PS256"
+
+  - userinfo_signed_response_alg: "PS256"
+
+  - request_object_signing_alg: "PS256"
+
+  - request_object_encryption_alg: "RSA-OAEP"
+
+  - request_object_encryption_enc: "A256GCM"
+
+  - response_types: ["code"]
+
+  - grant_types: ["authorization_code", "refresh_token"]
+
+Valor por defecto:
+
+Los campos siguientes si no se informan se configuran con los siguientes valores:
+
+  - subject_type: se establece con valor "public"
+
+  - authorization_details_types: se establece con el listado completo de authorization_details_types permitidos para el rol del participante.
+
+  - scope: se establece con los scopes de protocolo permitidos (ver Atributos mínimos del registro de cliente)
+
+  - client_name: se establece con el valor recuperado del SSA: “software_client_name"
+
+  - redirect_uris: se permite que se informe este campo con el mismo valor que se recibe en el campo software_redirect_uris del SSA o un sub conjunto de uris que contenga el campo del SSA
+
+Opcionales:
+
+Campos que si no se informan no se configuran.
+
+  - logo_uri
+
+  - client_uri
+
+  - policy_uri
+
+  - tos_uri
+
+  - application_type
+
+  - contacts
+
+Campos sin efecto sobre la configuración aplicada
+
+Los siguientes campos no modifican el comportamiento del servicio, ya que este se encuentra definido por la configuración vigente:
+
+  - require_auth_time: el atributo auth_time se incluye siempre en el ID Token, independientemente del valor informado en este campo. Por tanto, el valor se ignora.
+
+  - default_max_age: la antigüedad máxima de la autenticación del Usuario Final la define la IPI/IPC conforme a la NCG 514; el valor informado se ignora.
+
+  - request_uris: todos los clientes tienen habilitado el uso obligatorio de Pushed Authorization Requests (PAR). Por ello, solo se admite la request_uri obtenida mediante el flujo PAR.
+
+Ejemplo de solicitud
+
+    {
+        "software_statement": "<SSA emitido por el Directorio de Participantes>",
+        "token_endpoint_auth_method": "tls_client_auth",
+        "response_types": ["code"],
+        "grant_types": ["authorization_code", "refresh_token"],
+        "scope": "openid offline_access grant_management_query grant_management_revoke",
+        "redirect_uris": ["https://psbi.example.cl/callback"],
+        "application_type": "web",
+        "client_name": "App de ejemplo",
+        "contacts": ["dev@psbi.example.cl"],
+        "logo_uri": "https://psbi.example.cl/logo.png",
+        "client_uri": "https://psbi.example.cl",
+        "policy_uri": "https://psbi.example.cl/privacidad",
+        "tos_uri": "https://psbi.example.cl/terminos",
+        "subject_type": "public",
+        "id_token_signed_response_alg": "PS256",
+        "userinfo_signed_response_alg": "PS256",
+        "request_object_signing_alg": "PS256",
+        "request_object_encryption_alg": "RSA-OAEP",
+        "request_object_encryption_enc": "A256GCM",
+        "authorization_details_types": ["Accounts", "CreditCardAccounts", "Loans", "Investments", "Insurances", "Resources", "Customers", "PaymentReports", "FundsConfirmation"]
+    }
+
+authorization_details_types permitidos por rol:
+
+  - PSBI: Accounts, CreditCardAccounts, Loans, Investments, Insurances, Resources, Customers, PaymentReports, FundsConfirmation.
+
+  - PSIP: SinglePayments, ScheduledPayments, VariableRecurringPayments, RecurringPayments.
+
+5.1.  Flujo de secuencia:
+
+[image: Flujo de secuencia DCR.png]
+
+5.2.  Actualización de registro (RFC 7592) - DCM
+
+Los clientes pueden modificar información previamente registrada:
+
+PUT /register/{client_id}
+
+Campos actualizables: redirect_uris, jwks_uri, logo_uri, contacts, policy_uri, tos_uri, software_statement (en caso de renovación).
+
+Consideraciones:
+
+  - redirect_uris: se permite que se informe este campo con el mismo valor que se recibe en el campo software_redirect_uris del SSA o un sub conjunto de uris que contenga el campo del SSA
+
+  - En caso de que se quiera actualizar la redirect_uris y el jwks_uri se tiene que informar el software_statement
+
+Cada actualización debe autenticarse mediante mTLS e incluir el registration access token entregado en el registro (RFC 7592).
+
+5.2.1.  Flujo de secuencia
+
+[image: mermaid-diagram-2026-04-17-205429.png]
+
+5.3.  Consulta del registro (RFC 7592)
+
+Permite recuperar la configuración actual de un cliente:
+
+GET /register/{client_id}
+
+La respuesta incluye todos los metadatos activos del cliente, con fines de auditoría y control de versiones.
+
+5.3.1.  Flujo de secuencia
+
+[image: mermaid-diagram-2026-04-17-205531.png]
+
+5.4.  Revocación o eliminación del registro
+
+El Authorization Server podrá invalidar registros de clientes que:
+
+  - Pierdan su autorización en el Directorio de Participantes.
+
+  - Posean certificados expirados o comprometidos.
+
+  - Infrinjan políticas de seguridad definidas por la CMF.
+
+6.  Validación del Software Statement Assertion (SSA)
+
+Cada solicitud de registro (POST /register) deberá incluir un campo software_statement, que corresponde a un JWT firmado emitido por el Directorio de Participantes.
+
+El Authorization Server deberá:
+
+  1. Validar la firma del SSA usando las claves publicadas en el JWKS del Directorio.
+
+  2. Verificar su vigencia (exp), audiencia (aud) y identificador único (jti).
+
+  3. Asegurar que los atributos del SSA (ej. org_number, org_role, software_jwks_uri) coincidan con la información declarada.
+
+7.  Atributos mínimos del registro de cliente
+
+| Campo | Tipo | Obligatorio | Descripción |
+| software_statement | JWT | Si | Emite el Directorio, contiene atributos verificados. |
+| grant_types | array | No (valor fijo) | authorization_code y refresh_token (este último asociado al scope offline_access). Si se informa otro valor, el DCR devuelve error. |
+| token_endpoint_auth_method | string | Si | tls_client_auth. |
+| scope | string | Opcional | Scopes de protocolo: openid,offline_access, grant_management_query y grant_management_revoke. No se admiten scopes de consumo u operacionales: el alcance de acceso a recursos se declara exclusivamente en authorization_details. |
+| application_type | string | Opcional | web o native |
+| client_name | string | Opcional | Nombre legible del cliente. |
+| contacts | array | Opcional | Correos de contacto técnico y de seguridad. |
+| logo_uri | string | Opcional | Logo del cliente. |
+| policy_uri / tos_uri | string | Opcional | Política de privacidad y términos de servicio. |
+
+8.  Requisitos de seguridad
+
+  - Las comunicaciones del DCR deberán realizarse mediante HTTPS + mTLSconforme a RFC 8705.
+
+  - El uso de client_secret_basic o client_secret_post está prohibido.
+
+  - Todos los tokens y statements deben utilizar firmas PS256 y, cuando aplique, cifrado RSA-OAEP/A256GCM.
+
+  - Cada actualización de registro deberá emitir un nuevo registration access token(rotación obligatoria).
+
+  - Todos los eventos de alta, actualización o revocación deberán registrarse con un identificador único y timestamp para fines de auditoría.
+
+9.  Consideraciones operativas y auditoría
+
+  - Los registros deberán conservarse íntegros y auditables por un mínimo de 5 años.
+
+  - La IPI/IPC deberá verificar en el Directorio de Participantes el estado vigente del participante y de su software, y dar de baja los registros que dejen de estar vigentes.
+
+  - En caso de pérdida de sincronización o error de firma en SSA, el registro deberá rechazarse automáticamente.
+
+10.  Glosario de abreviaturas
+
+| Sigla | Descripción |
+| DCR | Dynamic Client Registration |
+| SSA | Software Statement Assertion |
+| JWKS | JSON Web Key Set |
+| mTLS | Mutual TLS |
+| PSBI / PSIP | Prestador de Servicios Basados en Información / de Iniciación de Pagos |
+| IPI / IPC | Institución Proveedora de Información / de Cuentas de Pago |

@@ -19,6 +19,87 @@
         }
       ]
     },
+    "cmf-dcr-1.1.0-consultation-2026-12": {
+      "link_url": "https://openfinancechile.atlassian.net/wiki/spaces/OFAC/pages/856490024/v1.1.0+-+Dynamic+Client+Registration",
+      "prefixes": [
+        "CMF-DCR-"
+      ],
+      "versions": [
+        {
+          "fetched": "2027-01-01",
+          "file": "cmf/cmf-dcr-1.1.0-consultation-2026-12.es.txt",
+          "generator": "scripts/confluence_to_text.py",
+          "role": "linked",
+          "sha256": "3b636a14d848a26f02d71b7651928e3b6cf4c926189958bf5552126b5a3709b6",
+          "source_format": "confluence",
+          "source_images": {
+            "Flujo de secuencia DCR.png": "7257f14ec6611217548514ef784b843202e013f209e9f637fcffcb27d0fd9634",
+            "mermaid-diagram-2026-04-17-205429.png": "5b335c0c85226885aa093bdbad68625f013f9e26f7a93970f91a166686d024ed",
+            "mermaid-diagram-2026-04-17-205531.png": "47bb71ef221eff2b0b972759d6eae212a10c551451e24f187275e7c7f7e5ee07"
+          },
+          "source_sha256": "31c04f0a9aeb7a8bdcb868478d8870a41f6886233be4c102c7f6d56af4e2ac41",
+          "source_url": "https://openfinancechile.atlassian.net/wiki/rest/api/content/856490024?expand=version,history,ancestors,body.export_view,body.storage"
+        },
+        {
+          "file": "cmf/cmf-dcr-1.1.0-consultation-2026-12.en.txt",
+          "role": "translation",
+          "sha256": "083325c0a8880e1a8c5f860827ae9951948c799d1f6981de30027a754a71176e",
+          "translates_sha256": "3b636a14d848a26f02d71b7651928e3b6cf4c926189958bf5552126b5a3709b6"
+        }
+      ]
+    },
+    "cmf-http-signatures-consultation-2026-12": {
+      "link_url": "https://openfinancechile.atlassian.net/wiki/spaces/OFAC/pages/856490414/Actualizaci+n+Perfil+de+firma+de+mensajes+HTTP",
+      "prefixes": [
+        "CMF-HTTPSIG-"
+      ],
+      "versions": [
+        {
+          "fetched": "2026-12-31",
+          "file": "cmf/cmf-http-signatures-consultation-2026-12.es.txt",
+          "generator": "scripts/confluence_to_text.py",
+          "role": "linked",
+          "sha256": "f752009cab67584a04cd8d9ca8ec708a6d0626679a783b6b92e97632afb87ab6",
+          "source_format": "confluence",
+          "source_images": {},
+          "source_sha256": "e2e1d533c461de05b54577f2c6fa9e22c51d78528b65fbfe81d86a56bd860675",
+          "source_url": "https://openfinancechile.atlassian.net/wiki/rest/api/content/856490414?expand=version,history,ancestors,body.export_view,body.storage"
+        },
+        {
+          "file": "cmf/cmf-http-signatures-consultation-2026-12.en.txt",
+          "role": "translation",
+          "sha256": "336e2bcc7e924b7f917a70f0c667449332f720a6b9196f37cd678e2213ea8133",
+          "translates_sha256": "f752009cab67584a04cd8d9ca8ec708a6d0626679a783b6b92e97632afb87ab6"
+        }
+      ]
+    },
+    "cmf-security-profile-1.0.0": {
+      "link_url": "https://openfinancechile.atlassian.net/wiki/spaces/OFAC/pages/435749300/v1.0.0+-+Perfil+de+Seguridad+del+Sistema+de+Finanzas+Abiertas",
+      "prefixes": [
+        "CMF-SP-"
+      ],
+      "versions": [
+        {
+          "fetched": "2026-12-31",
+          "file": "cmf/cmf-security-profile-1.0.0.es.txt",
+          "generator": "scripts/confluence_to_text.py",
+          "role": "linked",
+          "sha256": "e101252b88e0aa74ac399949588ed2452b9fa98f56bccf68531ac024df66450c",
+          "source_format": "confluence",
+          "source_images": {
+            "image-20251229-140303.png": "ceba279f7c2889494db7b63a09f4fc15b924a5453cf711b0670eb07a039cd7ee"
+          },
+          "source_sha256": "4e896e9f40e1b7afb137694757b44f31630e8d556f57b805a50076ef02029d1c",
+          "source_url": "https://openfinancechile.atlassian.net/wiki/rest/api/content/435749300?expand=version,history,ancestors,body.export_view,body.storage"
+        },
+        {
+          "file": "cmf/cmf-security-profile-1.0.0.en.txt",
+          "role": "translation",
+          "sha256": "bc24491f8ec84d2465f2942c1316386c6cf696a60df0aef00b7b525ea5a18495",
+          "translates_sha256": "e101252b88e0aa74ac399949588ed2452b9fa98f56bccf68531ac024df66450c"
+        }
+      ]
+    },
     "draft-ietf-oauth-attestation-based-client-auth-07": {
       "link_url": "https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07",
       "prefixes": [

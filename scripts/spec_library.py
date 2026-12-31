@@ -23,6 +23,8 @@ import urllib.error
 import urllib.request
 import zipfile
 
+import confluence_to_text
+
 NIX_SHELL_CMD = "nix --extra-experimental-features 'nix-command flakes' shell nixpkgs#xml2rfc nixpkgs#mmark"
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 LOG_ENTRY_HELPER = os.path.join(ROOT, "src/main/java/net/openid/conformance/export/LogEntryHelper.java")
@@ -132,8 +134,9 @@ def diff_headings(rendered, published):
             if rendered.get(n) != published.get(n)]
 
 
-# One file name directly under ietf/ or openid/: rules out absolute paths and ".." parts as well.
-FILE_PATH_RE = re.compile(r"^(?:ietf|openid)/[^/]+\.txt$")
+# One file name directly under ietf/, openid/ or cmf/: rules out absolute paths and ".." parts as well.
+FILE_PATH_RE = re.compile(r"^(?:ietf|openid|cmf)/[^/]+\.txt$")
+ROLES = ("linked", "latest", "translation")
 
 
 def validate_manifest(manifest, spec_links):
@@ -147,11 +150,16 @@ def validate_manifest(manifest, spec_links):
         if linked != 1:
             errors.append(f"{doc_id}: {linked} versions with role 'linked', need exactly one")
         for v in doc.get("versions", []):
-            if v.get("role") not in ("linked", "latest"):
-                errors.append(f"{doc_id}: unknown role {v.get('role')!r}, must be 'linked' or 'latest'")
+            if v.get("role") not in ROLES:
+                errors.append(f"{doc_id}: unknown role {v.get('role')!r}, must be one of {', '.join(ROLES)}")
+            if v.get("role") == "translation":
+                of = next((o.get("sha256") for o in doc["versions"] if o.get("role") == "linked"), None)
+                if v.get("translates_sha256") != of:
+                    errors.append(f"{doc_id}: {v.get('file')} translates an earlier text (translates_sha256 is not "
+                                  f"the linked version's sha256); revise it, delete its sha256 and run sync")
             f = v.get("file", "")
             if not FILE_PATH_RE.match(f):
-                errors.append(f"{doc_id}: version file {f!r} must be a relative ietf/... or openid/... path")
+                errors.append(f"{doc_id}: version file {f!r} must be a relative ietf/..., openid/... or cmf/... path")
             files.setdefault(f, []).append(doc_id)
     for f, owners in files.items():
         if len(owners) > 1:
@@ -233,6 +241,11 @@ def _xml_from_source(fmt, data, version, work, run):
     return path
 
 
+def _confluence_name(file):
+    """cmf/profile-1.0.0.es.txt keeps its source under cmf/source/profile-1.0.0/."""
+    return re.sub(r"(\.[a-z]{2})?\.txt$", "", os.path.basename(file))
+
+
 @functools.lru_cache
 def _xml2rfc_version(run):
     return run(["xml2rfc", "--version"], capture_output=True, text=True).stdout.strip()
@@ -250,6 +263,17 @@ def render_version(version, link, dest, cache_dir=None, fetch=http_get, run=subp
         if not text_headings(out.decode("utf-8", "replace")):
             raise HeadingMismatch(f"{version['file']} fetched from {version['source_url']}: "
                                   f"text has no numbered headings")
+    elif fmt == "confluence":
+        # A wiki page has no second published form to cross-check headings against; the REST response
+        # and its images are kept beside the text instead, under source/<name>/.
+        out = confluence_to_text.page_text(data).encode("utf-8")
+        if not text_headings(out.decode("utf-8")):
+            raise HeadingMismatch(f"{version['file']} rendered from {version['source_url']}: "
+                                  f"rendered text has no numbered headings")
+        version["source_images"] = confluence_to_text.save_source(
+            data, os.path.join(os.path.dirname(dest), "source", _confluence_name(dest)), version["source_url"], fetch)
+        version["source_sha256"] = _sha256(data)
+        version["generator"] = "scripts/confluence_to_text.py"
     else:
         with tempfile.TemporaryDirectory() as work:
             xml = _xml_from_source(fmt, data, version, work, run)
@@ -389,10 +413,41 @@ def cmd_sync(only=None, refresh=None, refresh_linked=None, manifest_path=MANIFES
             for doc_id, doc in sorted(manifest["documents"].items()):
                 if only and doc_id != only:
                     continue
-                for v in doc["versions"]:
+                linked_changed = False
+                # Translations last: each is tied to the hash of the linked text it translates.
+                for v in sorted(doc["versions"], key=lambda v: v["role"] == "translation"):
                     dest = os.path.join(specs_dir, v["file"])
+                    if v["role"] == "translation":
+                        # A translation is written by hand, never fetched: sync only records its hash and
+                        # the hash of the linked text it was made from.
+                        linked = next((o.get("sha256") for o in doc["versions"] if o["role"] == "linked"), None)
+                        if linked_changed:
+                            # Its hashes stay as they are, so every later sync and check fails until
+                            # someone deletes them to say the translation matches the new text.
+                            print(f"ERROR {doc_id}\t{v['role']}\t{v['file']} translates the text just replaced; "
+                                  f"revise it against the new text, then delete its sha256 and run "
+                                  f"sync --only {doc_id}")
+                            failures += 1
+                        elif not os.path.exists(dest):
+                            print(f"ERROR {doc_id}\t{v['role']}\t{v['file']} is missing; a translation is written "
+                                  f"by hand")
+                            failures += 1
+                        elif "sha256" not in v:
+                            v["sha256"] = _sha256(pathlib.Path(dest).read_bytes())
+                            v["translates_sha256"] = linked
+                            print(f"ok    {doc_id}\t{v['role']}\t{v['file']}\thash recorded")
+                        elif _sha256(pathlib.Path(dest).read_bytes()) != v["sha256"]:
+                            print(f"ERROR {doc_id}\t{v['role']}\t{v['file']} does not match the sha256 "
+                                  f"in the manifest; if it was revised, delete its sha256 and run sync again")
+                            failures += 1
+                        elif v.get("translates_sha256") != linked:
+                            print(f"ERROR {doc_id}\t{v['role']}\t{v['file']} translates an earlier text; revise it, "
+                                  f"delete its sha256 and run sync again")
+                            failures += 1
+                        continue
                     flag = "--refresh-linked" if v["role"] == "linked" else "--refresh"
                     replace = doc_id == refresh_flags[flag]
+                    before = v.get("sha256")
                     if replace:
                         refreshed.add(flag)
                     elif "sha256" in v:
@@ -410,6 +465,7 @@ def cmd_sync(only=None, refresh=None, refresh_linked=None, manifest_path=MANIFES
                     try:
                         render(v, v.get("published_url", doc["link_url"]), dest, cache_dir=cache)
                         print(f"ok    {doc_id}\t{v['role']}\t{v['file']}\t{v.get('doc_name', '')}")
+                        linked_changed |= v["role"] == "linked" and before is not None and v["sha256"] != before
                     except FileNotFoundError as e:
                         # A missing tool arrives with its bare name; a wrong `path` or `cwd` arrives as a path.
                         if e.filename in (XML2RFC[0], "mmark"):
@@ -451,10 +507,33 @@ def cmd_check(manifest_path=MANIFEST, specs_dir=SPECS_DIR, links=None):
                 errors.append(f"{doc_id}: {v['file']} missing")
             elif _sha256(pathlib.Path(path).read_bytes()) != v.get("sha256"):
                 errors.append(f"{doc_id}: {v['file']} sha256 differs from manifest")
-    for sub in ("ietf", "openid"):
+            if v["role"] == "translation" and os.path.exists(path):
+                linked = next((os.path.join(specs_dir, o["file"]) for o in doc["versions"] if o["role"] == "linked"), None)
+                if linked and os.path.exists(linked):
+                    ours, theirs = ([m.group(1) for m in map(TEXT_HEADING_RE.match, pathlib.Path(f).read_text(
+                                        encoding="utf-8").split("\n")) if m] for f in (path, linked))
+                    if ours != theirs:
+                        errors.append(f"{doc_id}: {v['file']} does not have the same section numbers, in the same "
+                                      f"order, as the text it translates")
+            if v.get("source_format") == "confluence":
+                source = os.path.join(os.path.dirname(path), "source", _confluence_name(path), "page.json")
+                if not os.path.exists(source) or _sha256(pathlib.Path(source).read_bytes()) != v.get("source_sha256"):
+                    errors.append(f"{doc_id}: {os.path.relpath(source, specs_dir)} is missing or is not the "
+                                  f"source_sha256 in the manifest")
+                images = v.get("source_images", {})
+                for name, sha in images.items():
+                    image = os.path.join(os.path.dirname(source), name)
+                    if not os.path.exists(image) or _sha256(pathlib.Path(image).read_bytes()) != sha:
+                        errors.append(f"{doc_id}: {os.path.relpath(image, specs_dir)} is missing or is not the "
+                                      f"sha256 in source_images in the manifest")
+                if os.path.isdir(os.path.dirname(source)):
+                    for name in sorted(set(os.listdir(os.path.dirname(source))) - set(images) - {"page.json"}):
+                        errors.append(f"{doc_id}: {os.path.relpath(os.path.join(os.path.dirname(source), name), specs_dir)}"
+                                      f": orphan, not in source_images in the manifest")
+    for sub in ("ietf", "openid", "cmf"):
         for path in sorted(glob.glob(os.path.join(specs_dir, sub, "*"))):
             rel = f"{sub}/{os.path.basename(path)}"
-            if rel not in referenced:
+            if rel not in referenced and os.path.isfile(path):
                 errors.append(f"{rel}: orphan, not referenced by any manifest version")
     print("\n".join(errors) if errors else
           f"ok: {len(manifest['documents'])} documents, {len(manifest['excluded'])} excluded prefixes")

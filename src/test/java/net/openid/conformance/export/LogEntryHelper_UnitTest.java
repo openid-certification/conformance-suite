@@ -4,9 +4,11 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import org.apache.commons.text.StringEscapeUtils;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,6 +19,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -43,6 +46,38 @@ public class LogEntryHelper_UnitTest {
 		assertThat(helper.getRequirementLink("BrazilOBDCR-9.3.2-4"))
 			.isEqualTo(spec + "9.3.2.-Client-Maintenance---GET-%2Fregister---PUT-%2Fregister---" +
 				"DELETE-%2Fregister");
+	}
+
+	@Test
+	public void chileCmfRequirementLabelsUseConfluenceHeadingAnchors() {
+		LogEntryHelper helper = new LogEntryHelper(new Document(), new Gson());
+		String dcr = "https://openfinancechile.atlassian.net/wiki/spaces/OFAC/pages/856490024/" +
+			"v1.1.0+-+Dynamic+Client+Registration#";
+		String securityProfile = "https://openfinancechile.atlassian.net/wiki/spaces/OFAC/pages/435749300/" +
+			"v1.0.0+-+Perfil+de+Seguridad+del+Sistema+de+Finanzas+Abiertas#";
+
+		assertThat(helper.getRequirementLink("CMF-DCR-1"))
+			.isEqualTo(dcr + "Descripci%C3%B3n-general");
+		assertThat(helper.getRequirementLink("CMF-DCR-4.1"))
+			.isEqualTo(dcr + "Registro-inicial-(RFC-7591)");
+		assertThat(helper.getRequirementLink("CMF-DCR-5"))
+			.isEqualTo(dcr + "Flujo-de-registro-DCR---POST-%2Fregister");
+		assertThat(helper.getRequirementLink("CMF-DCR-5.2"))
+			.isEqualTo(dcr + "Actualizaci%C3%B3n-de-registro-(RFC-7592)---DCM");
+		assertThat(helper.getRequirementLink("CMF-DCR-6-2"))
+			.isEqualTo(dcr + "Validaci%C3%B3n-del-Software-Statement-Assertion-(SSA)");
+		assertThat(helper.getRequirementLink("CMF-DCR-7"))
+			.isEqualTo(dcr + "Atributos-m%C3%ADnimos-del-registro-de-cliente");
+		assertThat(helper.getRequirementLink("CMF-DCR-8-1"))
+			.isEqualTo(dcr + "Requisitos-de-seguridad");
+		assertThat(helper.getRequirementLink("CMF-SP-5"))
+			.isEqualTo(securityProfile + "Pushed-Authorization-Requests-(PAR)");
+		assertThat(helper.getRequirementLink("CMF-SP-6"))
+			.isEqualTo(securityProfile + "Autenticaci%C3%B3n-de-Clientes-y-mTLS");
+		assertThat(helper.getRequirementLink("CMF-SP-7"))
+			.isEqualTo(securityProfile + "Scopes%2C-Claims-y-Rich-Authorization-Requests-(RAR)");
+		assertThat(helper.getRequirementLink("CMF-SP-8"))
+			.isEqualTo(securityProfile + "Consentimiento");
 	}
 
 	@Test
@@ -151,6 +186,113 @@ public class LogEntryHelper_UnitTest {
 			assertThat(helper.getRequirementLink(section)).isEqualTo(url);
 			assertThat(helper.getRequirementLink(section + "-3")).isEqualTo(url);
 		});
+	}
+
+	private static final Pattern NUMBERED_HEADING = Pattern.compile("^((?:\\d+)(?:\\.\\d+)*)\\.\\s+(\\S.*)$");
+
+	/**
+	 * The fragment Confluence gives each numbered heading of a held text, by section number: the
+	 * heading with its spaces as hyphens, percent-encoded, and ".1", ".2", ... on a repeated heading.
+	 */
+	private static Map<String, String> confluenceFragments(Path text) throws Exception {
+		Map<String, String> fragments = new HashMap<>();
+		Map<String, Integer> seen = new HashMap<>();
+		for (String line : Files.readAllLines(text, StandardCharsets.UTF_8)) {
+			Matcher heading = NUMBERED_HEADING.matcher(line);
+			if (heading.matches()) {
+				fragments.put(heading.group(1), confluenceFragment(heading.group(2), seen));
+			}
+		}
+		return fragments;
+	}
+
+	private static String confluenceFragment(String title, Map<String, Integer> seen) {
+		int earlier = seen.merge(title, 1, Integer::sum) - 1;
+		return URLEncoder.encode(title.replace(' ', '-'), StandardCharsets.UTF_8)
+			.replace("%28", "(").replace("%29", ")").replace("*", "%2A") + (earlier == 0 ? "" : "." + earlier);
+	}
+
+	private static final Pattern HTML_HEADING = Pattern.compile("<h[1-6][^>]*>(.*?)</h[1-6]>", Pattern.DOTALL);
+	private static final Pattern HEADING_WITH_ITS_OWN_NUMBER = Pattern.compile("^(\\d+(?:\\.\\d+)*)\\.?\\s+\\S.*$");
+
+	/**
+	 * The same for a page whose headings carry their own numbers ("6.1 Perfil"): the number is part
+	 * of the heading, so of the fragment, and the held text no longer has it as the page wrote it.
+	 * Read from the stored page; a heading with no number has no section to cite it by.
+	 */
+	private static Map<String, String> confluenceFragmentsOfSelfNumberedPage(Path pageJson) throws Exception {
+		String view = OIDFJSON.getString(JsonParser.parseString(Files.readString(pageJson, StandardCharsets.UTF_8))
+			.getAsJsonObject().getAsJsonObject("body").getAsJsonObject("export_view").get("value"));
+		Map<String, String> fragments = new HashMap<>();
+		Map<String, Integer> seen = new HashMap<>();
+		Matcher heading = HTML_HEADING.matcher(view);
+		while (heading.find()) {
+			String title = StringEscapeUtils.unescapeHtml4(heading.group(1).replaceAll("<[^>]+>", "")).replaceAll("\\s+", " ").trim();
+			String fragment = confluenceFragment(title, seen);
+			Matcher numbered = HEADING_WITH_ITS_OWN_NUMBER.matcher(title);
+			if (numbered.matches()) {
+				fragments.put(numbered.group(1), fragment);
+			}
+		}
+		return fragments;
+	}
+
+	private static final Map<String, String> CMF_TEXTS = Map.of(
+		"CMF-DCR-", "cmf/cmf-dcr-1.1.0-consultation-2026-12.es.txt",
+		"CMF-SP-", "cmf/cmf-security-profile-1.0.0.es.txt",
+		"CMF-HTTPSIG-", "cmf/source/cmf-http-signatures-consultation-2026-12/page.json");
+
+	@Test
+	public void chileCmfSectionLinksAreTheFragmentsOfTheHeldHeadings() throws Exception {
+		List<String> problems = new ArrayList<>();
+		for (Map.Entry<String, String> cmf : CMF_TEXTS.entrySet()) {
+			Path held = SPEC_LIBRARY.resolve(cmf.getValue());
+			Map<String, String> fragments = cmf.getValue().endsWith("page.json")
+				? confluenceFragmentsOfSelfNumberedPage(held) : confluenceFragments(held);
+			for (Map.Entry<String, String> link : LogEntryHelper.specSectionLinks.entrySet()) {
+				if (link.getKey().startsWith(cmf.getKey())) {
+					String section = link.getKey().substring(cmf.getKey().length());
+					String expected = LogEntryHelper.specLinks.get(cmf.getKey()) + fragments.get(section);
+					if (!expected.equals(link.getValue())) {
+						problems.add(link.getKey() + ": is " + link.getValue() + " but section " + section + " of "
+							+ cmf.getValue() + " gives " + (fragments.containsKey(section) ? expected : "no such section"));
+					}
+				}
+			}
+		}
+		assertThat(problems).isEmpty();
+
+		// As in each live page's table of contents.
+		assertThat(confluenceFragments(SPEC_LIBRARY.resolve(CMF_TEXTS.get("CMF-SP-"))))
+			.containsEntry("5.3", "Requisitos").containsEntry("6.3", "Requisitos.1")
+			.containsEntry("7", "Scopes%2C-Claims-y-Rich-Authorization-Requests-(RAR)");
+		assertThat(confluenceFragmentsOfSelfNumberedPage(SPEC_LIBRARY.resolve(CMF_TEXTS.get("CMF-HTTPSIG-"))))
+			.containsEntry("1", "1.-Descripci%C3%B3n-general").containsEntry("6.1", "6.1-Perfil")
+			.containsEntry("6.3.1", "6.3.1-Clientes-(firmante)").hasSize(23);
+	}
+
+	// A fragment on a CMF page is its heading text, so a tag with no specSectionLinks entry opens
+	// the page at the top instead of at the section.
+	@Test
+	public void everyCitedChileCmfSectionHasASectionLink() throws Exception {
+		LogEntryHelper helper = new LogEntryHelper(new Document(), new Gson());
+		List<String> offenders = new ArrayList<>();
+		try (Stream<Path> sources = Files.walk(Path.of("src", "main", "java"))) {
+			for (Path source : sources.filter(p -> p.toString().endsWith(".java")).toList()) {
+				Matcher literal = STRING_LITERAL.matcher(Files.readString(source));
+				while (literal.find()) {
+					String requirement = literal.group(1);
+					if (CMF_TEXTS.keySet().stream().anyMatch(p -> requirement.startsWith(p) && !requirement.equals(p))
+						&& !LogEntryHelper.specSectionLinks.containsValue(helper.getRequirementLink(requirement))) {
+						offenders.add(source + ": " + requirement);
+					}
+				}
+			}
+		}
+		assertThat(offenders)
+			.as("Add a specSectionLinks entry in LogEntryHelper for each cited section, with the fragment from the "
+				+ "page's table of contents; see 'CMF (Chile Open Finance)' in library/README.md")
+			.isEmpty();
 	}
 
 	private static final Pattern STRING_LITERAL = Pattern.compile("\"([A-Za-z][^\"\\s]*-[^\"\\s]*)\"");
@@ -296,10 +438,21 @@ public class LogEntryHelper_UnitTest {
 		List<String> problems = new ArrayList<>();
 		for (Map.Entry<String, JsonElement> doc : documents.entrySet()) {
 			boolean hasLinked = false;
+			String linkedSha256 = null;
+			for (JsonElement v : doc.getValue().getAsJsonObject().getAsJsonArray("versions")) {
+				if ("linked".equals(OIDFJSON.getStringOrNull(v.getAsJsonObject().get("role")))) {
+					linkedSha256 = OIDFJSON.getStringOrNull(v.getAsJsonObject().get("sha256"));
+				}
+			}
 			for (JsonElement v : doc.getValue().getAsJsonObject().getAsJsonArray("versions")) {
 				JsonObject version = v.getAsJsonObject();
 				String role = OIDFJSON.getStringOrNull(version.get("role"));
 				hasLinked |= "linked".equals(role);
+				if ("translation".equals(role)
+					&& (linkedSha256 == null || !linkedSha256.equals(OIDFJSON.getStringOrNull(version.get("translates_sha256"))))) {
+					problems.add(doc.getKey() + ": the translation was made from an earlier text than the linked version; "
+						+ "see 'Translations' in library/README.md");
+				}
 				String fileName = OIDFJSON.getStringOrNull(version.get("file"));
 				if (fileName == null) {
 					problems.add(doc.getKey() + ": version has no file in the manifest");
@@ -315,9 +468,26 @@ public class LogEntryHelper_UnitTest {
 					problems.add(doc.getKey() + ": " + file + " has no sha256 in the manifest");
 					continue;
 				}
-				String sha256 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file)));
-				if (!sha256.equals(expectedSha256)) {
+				if (!sha256(file).equals(expectedSha256)) {
 					problems.add(doc.getKey() + ": " + file + " does not match the sha256 in the manifest");
+				}
+				if ("confluence".equals(OIDFJSON.getStringOrNull(version.get("source_format")))) {
+					// The page as fetched and its diagrams, which the text shows only as "[image: ...]".
+					String name = file.getFileName().toString().replaceFirst("(\\.[a-z]{2})?\\.txt$", "");
+					Path source = file.resolveSibling("source").resolve(name);
+					Map<String, String> sourceFiles = new TreeMap<>();
+					sourceFiles.put("page.json", OIDFJSON.getStringOrNull(version.get("source_sha256")));
+					if (version.has("source_images")) {
+						for (Map.Entry<String, JsonElement> image : version.getAsJsonObject("source_images").entrySet()) {
+							sourceFiles.put(image.getKey(), OIDFJSON.getString(image.getValue()));
+						}
+					}
+					for (Map.Entry<String, String> sourceFile : sourceFiles.entrySet()) {
+						Path path = source.resolve(sourceFile.getKey());
+						if (!Files.isRegularFile(path) || !sha256(path).equals(sourceFile.getValue())) {
+							problems.add(doc.getKey() + ": " + path + " is missing or does not match its sha256 in the manifest");
+						}
+					}
 				}
 			}
 			if (!hasLinked) {
@@ -325,5 +495,9 @@ public class LogEntryHelper_UnitTest {
 			}
 		}
 		assertThat(problems).isEmpty();
+	}
+
+	private static String sha256(Path file) throws Exception {
+		return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file)));
 	}
 }

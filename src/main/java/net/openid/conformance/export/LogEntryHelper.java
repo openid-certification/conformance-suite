@@ -32,7 +32,7 @@ public class LogEntryHelper {
 		"testOwner", "testId", "http", "blockId", "startBlock");
 
 	public static final Map<String, String> specLinks;
-	private static final Map<String, String> specSectionLinks;
+	static final Map<String, String> specSectionLinks;
 
 	// A requirement suffix of the form <section>-<numeric item>, e.g. "5.3.2.2-5". The item part
 	// names a list item or paragraph for the reader; the published specs do not use it as that
@@ -142,6 +142,11 @@ public class LogEntryHelper {
 		specLinks.put("CBUAE", "https://openfinanceuae.atlassian.net/wiki/spaces/standardsv1final/pages/151846988/Security+Profile+-+FAPI");
 		specLinks.put("AUTHZEN-", "https://openid.net/specs/authorization-api-1_0-final.html#section-");
 		specLinks.put("FAPI-ISSUES-", "https://bitbucket.org/openid/fapi/issues/");
+		// The v1.1.0 consultation proposal, not yet in force; library/specs/cmf/ holds the text as fetched.
+		specLinks.put("CMF-DCR-", "https://openfinancechile.atlassian.net/wiki/spaces/OFAC/pages/856490024/v1.1.0+-+Dynamic+Client+Registration#");
+		specLinks.put("CMF-SP-", "https://openfinancechile.atlassian.net/wiki/spaces/OFAC/pages/435749300/v1.0.0+-+Perfil+de+Seguridad+del+Sistema+de+Finanzas+Abiertas#");
+		// A consultation proposal with no version label; library/specs/cmf/ holds the text as fetched.
+		specLinks.put("CMF-HTTPSIG-", "https://openfinancechile.atlassian.net/wiki/spaces/OFAC/pages/856490414/Actualizaci+n+Perfil+de+firma+de+mensajes+HTTP#");
 
 		// Confluence heading fragments include the heading text, not only its section number. Keep
 		// the requirement label separate from the published heading fragment so logs retain precise
@@ -155,6 +160,66 @@ public class LogEntryHelper {
 		specSectionLinks.put("BrazilOBDCR-7.1", brazilDcr + "7.1.-Authorization-server");
 		specSectionLinks.put("BrazilOBDCR-9.3.2",
 			brazilDcr + "9.3.2.-Client-Maintenance---GET-%2Fregister---PUT-%2Fregister---DELETE-%2Fregister");
+
+		String cmfDcr = specLinks.get("CMF-DCR-");
+		specSectionLinks.put("CMF-DCR-1", cmfDcr + "Descripci%C3%B3n-general");
+		specSectionLinks.put("CMF-DCR-4.1", cmfDcr + "Registro-inicial-(RFC-7591)");
+		specSectionLinks.put("CMF-DCR-5", cmfDcr + "Flujo-de-registro-DCR---POST-%2Fregister");
+		specSectionLinks.put("CMF-DCR-5.2", cmfDcr + "Actualizaci%C3%B3n-de-registro-(RFC-7592)---DCM");
+		specSectionLinks.put("CMF-DCR-6", cmfDcr + "Validaci%C3%B3n-del-Software-Statement-Assertion-(SSA)");
+		specSectionLinks.put("CMF-DCR-7", cmfDcr + "Atributos-m%C3%ADnimos-del-registro-de-cliente");
+		specSectionLinks.put("CMF-DCR-8", cmfDcr + "Requisitos-de-seguridad");
+
+		String cmfSp = specLinks.get("CMF-SP-");
+		// Every section: a heading the page repeats ("Requisitos") gets ".1", ".2", ... in page order.
+		specSectionLinks.put("CMF-SP-1", cmfSp + "Introducci%C3%B3n");
+		specSectionLinks.put("CMF-SP-1.1", cmfSp + "Normativas-de-referencia");
+		specSectionLinks.put("CMF-SP-1.2", cmfSp + "%C3%8Dndice-de-abreviaturas");
+		specSectionLinks.put("CMF-SP-2", cmfSp + "%C3%81mbito-y-Definiciones");
+		specSectionLinks.put("CMF-SP-2.1", cmfSp + "Descripci%C3%B3n");
+		specSectionLinks.put("CMF-SP-2.2", cmfSp + "Roles-del-SFA");
+		specSectionLinks.put("CMF-SP-2.3", cmfSp + "Requisitos-normativos");
+		specSectionLinks.put("CMF-SP-2.4", cmfSp + "Observaciones");
+		specSectionLinks.put("CMF-SP-3", cmfSp + "Modelo-de-Atacante-y-Principios-de-Seguridad");
+		specSectionLinks.put("CMF-SP-3.1", cmfSp + "Descripci%C3%B3n.1");
+		specSectionLinks.put("CMF-SP-3.2", cmfSp + "Principios-de-seguridad-obligatorios");
+		specSectionLinks.put("CMF-SP-3.3", cmfSp + "Requisitos-normativos.1");
+		specSectionLinks.put("CMF-SP-4", cmfSp + "Perfil-de-Implementaci%C3%B3n");
+		specSectionLinks.put("CMF-SP-4.1", cmfSp + "Descripci%C3%B3n.2");
+		specSectionLinks.put("CMF-SP-4.1.1", cmfSp + "Requisitos-normativos-generales");
+		specSectionLinks.put("CMF-SP-4.1.2", cmfSp + "Requisitos-de-seguridad-adoptados-para-el-Perfil-Chileno-de-Seguridad");
+		specSectionLinks.put("CMF-SP-4.1.3", cmfSp + "Autenticaci%C3%B3n-Reforzada-de-Cliente-(Strong-customer-Authorization)-durante-las-operaciones-de-grant-management");
+		specSectionLinks.put("CMF-SP-5", cmfSp + "Pushed-Authorization-Requests-(PAR)");
+		specSectionLinks.put("CMF-SP-5.1", cmfSp + "Descripci%C3%B3n.3");
+		specSectionLinks.put("CMF-SP-5.2", cmfSp + "Flujo-PAR-en-el-SFA");
+		specSectionLinks.put("CMF-SP-5.3", cmfSp + "Requisitos");
+		specSectionLinks.put("CMF-SP-6", cmfSp + "Autenticaci%C3%B3n-de-Clientes-y-mTLS");
+		specSectionLinks.put("CMF-SP-6.1", cmfSp + "Descripci%C3%B3n.4");
+		specSectionLinks.put("CMF-SP-6.2", cmfSp + "M%C3%A9todos-de-autenticaci%C3%B3n-permitidos");
+		specSectionLinks.put("CMF-SP-6.3", cmfSp + "Requisitos.1");
+		specSectionLinks.put("CMF-SP-7", cmfSp + "Scopes%2C-Claims-y-Rich-Authorization-Requests-(RAR)");
+		specSectionLinks.put("CMF-SP-7.1", cmfSp + "Descripci%C3%B3n.5");
+		specSectionLinks.put("CMF-SP-7.2", cmfSp + "Estructura-de-authorization_details");
+		specSectionLinks.put("CMF-SP-7.3", cmfSp + "Ejemplo-de-solicitud-RAR");
+		specSectionLinks.put("CMF-SP-7.4", cmfSp + "Requisitos.2");
+		specSectionLinks.put("CMF-SP-8", cmfSp + "Consentimiento");
+		specSectionLinks.put("CMF-SP-8.1", cmfSp + "Descripci%C3%B3n.6");
+		specSectionLinks.put("CMF-SP-8.2", cmfSp + "Principios-del-consentimiento-en-el-SFA");
+		specSectionLinks.put("CMF-SP-8.3", cmfSp + "Estados-de-un-consentimiento");
+		specSectionLinks.put("CMF-SP-8.4", cmfSp + "Requisitos.3");
+		specSectionLinks.put("CMF-SP-9", cmfSp + "Dynamic-Client-Registration-(DCR)");
+		specSectionLinks.put("CMF-SP-9.1", cmfSp + "Descripci%C3%B3n.7");
+		specSectionLinks.put("CMF-SP-9.2", cmfSp + "Elementos-principales-de-DCR");
+		specSectionLinks.put("CMF-SP-9.3", cmfSp + "Flujo-DCR-en-el-SFA");
+		specSectionLinks.put("CMF-SP-9.4", cmfSp + "Requisitos.4");
+		specSectionLinks.put("CMF-SP-10", cmfSp + "Certificados-y-Confianza");
+		specSectionLinks.put("CMF-SP-10.1", cmfSp + "Descripci%C3%B3n.8");
+		specSectionLinks.put("CMF-SP-10.2", cmfSp + "Tipos-de-certificados-en-el-SFA");
+		specSectionLinks.put("CMF-SP-10.3", cmfSp + "Requisitos.5");
+		specSectionLinks.put("CMF-SP-11", cmfSp + "Eventos%2C-Revocaci%C3%B3n-y-Notificaci%C3%B3n");
+		specSectionLinks.put("CMF-SP-11.1", cmfSp + "Descripci%C3%B3n.9");
+		specSectionLinks.put("CMF-SP-11.2", cmfSp + "Tipos-de-eventos-de-revocaci%C3%B3n");
+		specSectionLinks.put("CMF-SP-11.3", cmfSp + "Requisitos.6");
 
 		String brazilCiba = specLinks.get("BrazilCIBA-");
 		specSectionLinks.put("BrazilCIBA-6.2.2", brazilCiba + "6.2.2.-CIBA-delivery-modes");

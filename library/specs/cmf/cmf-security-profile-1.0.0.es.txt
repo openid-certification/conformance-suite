@@ -1,0 +1,513 @@
+v1.0.0 - Perfil de Seguridad del Sistema de Finanzas Abiertas
+
+1.  Introducción
+
+El presente documento establece el Perfil de Seguridad del Sistema de Finanzas Abiertas (SFA) de Chile, en cumplimiento de la Ley N° 21.521 (Ley Fintec) y la Norma de Carácter General N° 514 (NCG 514) y su Anexo 3, emitidas por la Comisión para el Mercado Financiero (CMF).
+
+Su objetivo es proporcionar a los Participantes (PSBI, PSIP, IPI e IPC) un marco técnico-normativo homogéneo para la implementación de interfaces seguras de intercambio de información y de iniciación de pagos, en conformidad con los estándares internacionales FAPI 2.0 Security y OAuth 2.0.Lo anterior, tomando como referencia lo ya indicado en la sección “Perfil de Seguridad” de la NCG 514 y la sección VI. REQUERIMIENTOS DE SEGURIDAD” del Anexo 3.
+
+Los elementos aquí descritos, entre ellos sus ejemplos, buscan servir de ayuda y referencia en el proceso de implementación del perfil FAPI 2.0
+
+El Perfil adopta los lineamientos de la OpenID Foundation, garantizando interoperabilidad internacional y adecuación a la realidad regulatoria chilena.
+
+1.1.  Normativas de referencia
+
+| Categoría | Referencia | Detalle |
+| OpenID Foundation | FAPI 2.0 Security Profile | Control obligatorio en el SFA. |
+|  | FAPI 2.0 Attacker Model | Marco de amenazas adoptado. |
+| OAuth 2.0 / IETF RFCs | RFC 6749 | OAuth 2.0 Authorization Framework. |
+|  | RFC 6819 | OAuth 2.0 Threat Model and Security Considerations. |
+|  | RFC 7519 | JSON Web Token (JWT). |
+|  | RFC 7591 / 7592 | Dynamic Client Registration Protocol / Management. |
+|  | RFC 8705 | Mutual TLS for OAuth 2.0. |
+|  | RFC 9126 | Pushed Authorization Requests. |
+|  | RFC 9396 | Rich Authorization Requests (RAR). |
+|  | RFC 8414 | OAuth 2.0 Authorization Server Metadata. |
+|  | RFC 7009 | OAuth 2.0 Token Revocation. |
+| Regulación chilena | Ley N° 21.521 (Ley Fintec) | Marco legal habilitante. |
+|  | NCG 514 (Anexo 3) – CMF | Disposiciones técnicas obligatorias. |
+
+1.2.  Índice de abreviaturas
+
+| Abreviatura | Definición |
+| SFA | Sistema de Finanzas Abiertas (Chile). |
+| CMF | Comisión para el Mercado Financiero. |
+| PSBI | Proveedora de Servicios Basados en Información. |
+| PSIP | Proveedora de Servicios de Iniciación de Pagos. |
+| IPI | Institución Proveedora de Información. |
+| IPC | Institución Proveedora de Cuentas. |
+| PAR | Pushed Authorization Requests. |
+| RAR | Rich Authorization Requests. |
+| DCR | Dynamic Client Registration. |
+| JWT | JSON Web Token. |
+| mTLS | Mutual TLS (autenticación mutua). |
+| MFA | Multi-Factor Authentication. |
+| SCA | Strong Customer Authentication |
+| JWKS | JSON Web Key Set. |
+| DRP | Disaster Recovery Plan. |
+| BCP | Business Continuity Plan. |
+| SOC | Security Operations Center. |
+| OIDF | OpenID Foundation. |
+
+2.  Ámbito y Definiciones
+
+2.1.  Descripción
+
+Este capítulo establece el alcance normativo y técnico del Perfil de Seguridad del Sistema de Finanzas Abiertas (SFA) de Chile, identificando los roles, componentes y principios fundamentales que regirán la interacción entre los Participantes.
+
+El Perfil de Seguridad aplica a todos los flujos de intercambio de información y de iniciación de pagos definidos en el marco de la Ley N° 21.521 (Ley Fintec), la NCG 514 y su Anexo 3, así como las disposiciones técnicas emitidas por la Comisión para el Mercado Financiero (CMF).
+
+2.2.  Roles del SFA
+
+| Rol | Definición | Ejemplos |
+| PSBI | Proveedor de Servicios Basados en Información. Consume APIs de IPI previa autorización del Usuario Final. | Fintech de PFM, scoring crediticio. |
+| PSIP | Proveedor de Servicios de Iniciación de Pagos. Ordena pagos en representación del Usuario Final, previa autorización. | Iniciadores de pagos. |
+| IPI | Institución Proveedora de Información. Expone datos financieros del Usuario Final a través de APIs. | Bancos, compañías de seguros entre otros. |
+| IPC | Institución Proveedora de Cuentas. Provee acceso a cuentas corrientes, cuentas vista, tarjetas prepago y productos equivalentes para la ejecución de una orden de pago instruida por un Usuario Final. | Bancos, emisores de prepago y otros proveedores de cuentas relacionados. |
+| Directorio de Participantes | Infraestructura administrada por la CMF para validar identidad, certificados, endpoints y estado de los Participantes. Cada entidad mantiene una copia local sincronizada. | Operado por la CMF. |
+
+2.3.  Requisitos normativos
+
+  - Todos los Participantes del SFA deberán implementar obligatoriamente el Perfil de FAPI 2.0 Security Profile.
+
+  - La utilización de perfiles inferiores está expresamente prohibida.
+
+  - Los roles definidos (PSBI, PSIP, IPI, IPC) deberán estar inscritos y validados en el Directorio de Participantes, el cual constituye la única fuente de confianza para:
+
+    - Validación de certificados digitales durante el proceso de inscripción.
+
+    - Publicación y consulta de endpoints de APIs.
+
+    - Gestión de estados de habilitación, suspensión o revocación.
+
+  - El Directorio operará bajo el principio de fuente auténtica, desacoplado del flujo transaccional, con mecanismos de sincronización hacia las copias locales de los participantes.
+
+  - Todos los certificados, endpoints y atributos de seguridad deberán estar actualizados y reflejados tanto en el Directorio como en las copias locales de cada Participante.
+
+2.4.  Observaciones
+
+  - Los lineamientos para el manejo de Certificados (atributos, CAs autorizadas, vigencia, validación extendida) serán detallados por la CMF.
+
+  - El modelo adoptado por Chile se alinea con experiencias internacionales, facilitando la interoperabilidad y la certificación de FAPI 2.0
+
+  - Los PSBI y PSIP deberán contemplar la integración con el Directorio desde fases tempranas de desarrollo, considerando costos asociados a la gestión de certificados y sincronización de datos.
+
+3.  Modelo de Atacante y Principios de Seguridad
+
+3.1.  Descripción
+
+El Sistema de Finanzas Abiertas adopta como marco de referencia de amenazas el FAPI 2.0 Attacker Model publicado por la OpenID Foundation. Este documento define un conjunto de perfiles de atacante — caracterizados por sus capacidades sobre redes, endpoints y usuarios — y los objetivos de seguridad que los perfiles FAPI 2.0 deben preservar frente a dichos atacantes. El FAPI 2.0 Security Profile se diseñó y verificó formalmente para resistir a los atacantes descritos en ese modelo, por lo que su cumplimiento es la vía principal por la cual los Participantes satisfacen las metas de seguridad del SFA.
+
+El FAPI 2.0 Attacker Model no constituye un catálogo cerrado ni exhaustivo de ataques concretos, sino una descripción de capacidades de atacante y de objetivos de seguridad. A modo ilustrativo y no taxativo, las capacidades contempladas incluyen atacantes de red (que observan, interceptan o manipulan tráfico), atacantes web (que controlan sitios y ejecutan código en el navegador del Usuario Final), atacantes que operan como Cliente autorizado en el ecosistema, y atacantes que comprometen Authorization Servers o Resource Servers dentro del SFA. Estas capacidades, combinadas entre sí, dan origen a vectores como phishing de consentimiento, replay y sustitución de tokens, manipulación de parámetros de autorización, fijación de sesión, suplantación de canal y exfiltración de credenciales, entre otros.
+
+Para una descripción autoritativa, completa y actualizada del modelo de atacante, de los objetivos de seguridad y de su análisis formal, los Participantes deberán remitirse al documento oficial:
+
+OpenID Foundation. FAPI 2.0 Attacker Model (Final Specification). Disponible en: https://openid.net/specs/fapi-attacker-model-2_0-final.html
+
+El listado de especificaciones vigentes del grupo de trabajo FAPI se encuentra en https://openid.net/wg/fapi/specifications/ .
+
+3.2.  Principios de seguridad obligatorios
+
+  - Autenticación robusta de clientes mediante mTLS.
+
+  - PAR obligatorio en todas las autorizaciones, eliminando manipulación de parámetros en redirecciones.
+
+  - Binding de tokens al cliente y al canal TLS (sender-constraining).
+
+  - Consentimiento granular con RAR (Cap. 7) y revocación inmediata en tiempo real (Cap. 8).
+
+  - Monitoreo y logging continuo de accesos, rechazos y anomalías.
+
+  - Resiliencia operacional, incluyendo planes de continuidad y recuperación conforme a la NCG 514.
+
+3.3.  Requisitos normativos
+
+  - Todos los Participantes deberán adoptar como referencia el FAPI 2.0 Attacker Model para la gestión de riesgos de seguridad.
+
+  - Todo flujo de autorización deberá implementar controles contra phishing, replay de tokens y manipulación de parámetros, conforme al perfil de seguridad.
+
+  - Los Authorization Servers (IPI/IPC) deberán validar que los consentimientos y tokens estén vinculados de manera unívoca al cliente autorizado.
+
+  - Todos los eventos de seguridad deberán registrarse y conservarse con una retención mínima de 5 años, disponibles para fiscalización de la CMF.
+
+  - Se prohíbe expresamente el uso de secretos compartidos como mecanismo de autenticación.
+
+4.  Perfil de Implementación
+
+4.1.  Descripción
+
+Este capítulo define el perfil único de seguridad aplicable en el SFA, estableciendo que todos los Participantes deberán implementar de manera obligatoria el Perfil de FAPI 2.0 Security Profile y FAPI 2.0 Message Signing .
+
+El uso de perfiles inferiores no será admitido en el ecosistema chileno.
+
+4.1.1.  Requisitos normativos generales
+
+  - Todos los Participantes deberán implementar el Perfil de FAPI 2.0 Security Profile
+
+    - DPoP y Private Key JWT están restringidos para el ecosistemas chileno
+
+  - FAPI 2.0 Message Signing como perfil de implementación obligatorios.
+
+    - JARM no será obligatorio en su implementación
+
+  - Toda solicitud de autorización deberá realizarse vía PAR.
+
+  - Todos los tokens deberán estar vinculados al cliente emisor mediante mTLS.
+
+  - Queda prohibido el uso de perfiles inferiores.
+
+  - El Directorio de Participantes será la única fuente de validación de certificados, endpoints y software statements.
+
+  - TLS 1.3 o posterior
+
+4.1.2.  Requisitos de seguridad adoptados para el Perfil Chileno de Seguridad
+
+| Requisito | Descripción |
+| RAR obligatorio | Consentimiento granular con authorization_details. |
+| Consentimiento explícito y revocable | Panel de control y de gestión de consentimientos en el rol de IPI/IPC y PSBI/PSIP. |
+| Autenticación Reforzada de Cliente (Strong customer Authorization) | Tipo de autenticación de Clientes diseñada para escenarios que requieren un mayor nivel de robustez en términos de seguridad y resguardo de la protección de datos, basada en el uso o conjunción de dos o más elementos independientes entre sí, categorizados como conocimiento (algo que el usuario sabe), posesión (algo que se posee), e inherencia (algo que se es). En términos tecnológicos, con frecuencia se relaciona a los mecanismos de autorización de múltiples factores. |
+
+4.1.3.  Autenticación Reforzada de Cliente (Strong customer Authorization) durante las operaciones de grant management
+
+Revocación iniciada desde la IPI/IPC
+
+Cuando el Usuario Final accede al panel de control de consentimientos en la interfaz de la IPI/IPC, su identidad se entenderá previamente verificada mediante los mecanismos de autenticación de la propia IPI/IPC. En consecuencia, no será obligatorio exigir una nueva autenticación del Usuario Final para la revocación. La IPI/IPC podrá, no obstante, requerir un factor adicional de confirmación para la revocación cuando, a su juicio o en atención a su política de riesgos, el consentimiento a revocar sea sensible.
+
+Revocación iniciada desde el PSBI/PSIP.
+
+Cuando la revocación se inicia desde la interfaz del PSBI/PSIP:
+
+  - Cuando la revocación es una acción solicitada explícitamente por el Usuario Final desde la interfaz del PSBI/PSIP, el PSBI/PSIP deberá redirigir al Usuario Final a la interfaz de la IPI/IPC para que éste confirme la revocación en un contexto autenticado por la IPI/IPC. La confirmación seguirá las reglas definidas en el proceso de PAR.
+
+5.  Pushed Authorization Requests (PAR)
+
+5.1.  Descripción
+
+El mecanismo Pushed Authorization Requests (PAR), definido en el RFC 9126, establece que las solicitudes de autorización deben transmitirse de forma directa, autenticada y segura entre el Cliente (PSBI/PSIP) y el Authorization Server (IPI/IPC).
+
+Con PAR se eliminan riesgos de exposición o manipulación de parámetros en el navegador del Usuario Final, garantizando:
+
+  - Integridad de los parámetros de autorización.
+
+  - Prevención de ataques de manipulación de redirect_uri o scopes.
+
+  - Consistencia entre scopes tradicionales y acciones declaradas en RAR (Cap. 7).
+
+En el SFA, el uso de PAR es obligatorio en todos los flujos de autorización.
+
+5.2.  Flujo PAR en el SFA
+
+  1. Solicitud PAR
+
+    - El PSBI/PSIP envía una solicitud de autorización al endpoint /par del IPI/IPC.
+
+    - La transmisión se realiza en canal autenticado (mTLS).
+
+  2. Respuesta PAR
+
+    - El Authorization Server responde con un request_uri único y efímero.
+
+    - Este identificador tiene una vigencia máxima de 90 segundos.
+
+  3. Redirección del Usuario Final
+
+    - El Usuario Final es redirigido al Authorization Server con el request_uri.
+
+    - El servidor valida que corresponda al cliente registrado y autorizado.
+
+5.3.  Requisitos
+
+  - Todos los Participantes deberán implementar PAR como mecanismo único y obligatorio de autorización.
+
+  - El endpoint /par deberá estar expuesto por todas las IPI/IPC y publicado en el Directorio de Participantes.
+
+  - El request_uri generado deberá cumplir con:
+
+    - Validez máxima de 90 segundos.
+
+    - No reutilizable.
+
+    - Vinculación unívoca al cliente emisor.
+
+  - Queda prohibido incluir parámetros sensibles (ej. scopes, RAR, redirect_uri) directamente en el navegador.
+
+  - Los registros de solicitudes PAR deberán conservarse íntegros y auditables por un mínimo de 5 años.
+
+6.  Autenticación de Clientes y mTLS
+
+6.1.  Descripción
+
+La autenticación de clientes confidenciales es un pilar esencial del Perfil de Seguridad del SFA.
+
+De acuerdo con FAPI 2.0, los clientes (PSBI y PSIP) deberán autenticarse ante los Authorization Servers (IPI/IPC) mediante mecanismos criptográficos fuertes y asimétricos, eliminando el uso de secretos compartidos.
+
+En el SFA, el mecanismo permitido es:
+
+  - mTLS (Mutual TLS) como método principal
+
+  - El mTLS será inscrito a través del Directorio de Participantes.
+
+Nota: private_key_jwt no es una alternativa aceptada.
+
+6.2.  Métodos de autenticación permitidos
+
+| Método | Descripción | Estado | Observaciones |
+| mTLS | Autenticación mutua TLS mediante certificado digital. | Obligatorio como método principal. | Certificados emitidos por CA reconocida e inscritos en el Directorio. |
+| private_key_jwt | Autenticación mediante JWT firmado con clave privada del cliente. | Prohibido. |  |
+| client_secret_basic / post | Basados en secretos compartidos. | Prohibido. | Incompatibles con FAPI 2.0. |
+
+6.3.  Requisitos
+
+  - Los certificados utilizados para mTLS deberán:
+
+    - Ser emitidos por una CA que cumpla con los requisitos definidos por la CMF.
+
+    - Estar inscritos en el Directorio de Participantes.
+
+    - Rotarse conforme a la política de ciclo de vida definida por la CMF.
+
+  - Queda prohibido el uso de secretos compartidos (client_secret_basic, client_secret_post).
+
+  - Los intentos de autenticación fallida deberán registrarse y ser auditables.
+
+7.  Scopes, Claims y Rich Authorization Requests (RAR)
+
+7.1.  Descripción
+
+Este capítulo establece la gestión de scopes, claims y el uso obligatorio de Rich Authorization Requests (RAR) en el SFA.
+
+La CMF adopta el RFC 9396 (RAR) para granularizar el consentimiento más allá del parámetro scope. De esta manera, el Usuario Final autoriza de forma explícita recursos, acciones, identificadores y finalidades, asegurando control y trazabilidad en cada autorización.
+
+RAR será obligatorio en todas las APIs del SFA que requieran consentimiento, incluyendo: cuentas, pagos, créditos, inversiones, seguros, entre otras, complementando los scopes tradicionales de OAuth 2.0.
+
+7.2.  Estructura de authorization_details
+
+| Campo | Tipo JSON | Card. | Oblig. | Ejemplo | Observaciones |
+| type | string | 1..1 | Sí | "Accounts" | Identifica la API solicitada. |
+| actions | array | 1..1 | Sí | ["ReadAccounts","ReadTransactions"] | Operaciones permitidas. |
+| datatypes | array | 0..1 | No | ["accounts","transactions"] | Sub-recursos opcionales. |
+| locations | array | 0..1 | No | ["https://api.bank.com/accounts"] | Endpoints concretos. |
+| identifier | string | 1..1 | Sí | "ACC12345" | ID de cuenta, póliza o contrato. |
+| privileges | array | 1..1 | Sí | ["level1","level2"] | Niveles jerárquicos de privilegio. |
+| purpose | string | 1..1 | Sí | "personal_finance_management" | Finalidad autorizada (≤300 caracteres). |
+| consentType | boolean | 1..1 | Sí | false | Define si el consentimiento expira. |
+| recurringIndicator | boolean | 1..1 | Sí | true | Indica acceso recurrente. |
+| frequency | string (RFC 5545) | 0..1* | Sí* | "R/2025-05-01T00:00:00Z/P1M" | Obligatorio si recurrente. |
+| validFrom | string (UTC) | 0..1 | No | "2025-04-22T00:00:00Z" | Inicio de vigencia. |
+| validTo | string (UTC) | 0..1 | Sí | "2026-04-22T00:00:00Z" | Límite regulatorio. |
+
+7.3.  Ejemplo de solicitud RAR
+
+    POST /par
+    Authorization: Bearer <access_token>
+    Content-Type: application/json
+    
+    {
+      "redirect_uri": "https://miapp.com/callback",
+      "scope": "openid",
+      "state": "xyz123",
+      "code_challenge": "...",
+      "code_challenge_method": "S256",
+      "authorization_details": [
+        {
+          "type": "Accounts",
+          "actions": ["ReadAccounts","ReadAccountsTransactions"],
+          "identifier": "ACC12345",
+          "privileges": ["level1","level2","level3"],
+          "purpose": "personal_finance_management",
+          "recurringIndicator": true,
+          "frequency": "R/2025-05-01T00:00:00Z/P1M",
+          "validFrom": "2025-04-22T00:00:00Z",
+          "validTo":   "2026-04-22T00:00:00Z",
+          "consentType": false
+        }
+      ]
+    }
+
+7.4.  Requisitos
+
+  - Toda autorización en el SFA deberá incluir el parámetro authorization_details conforme a RFC 9396.
+
+  - Los campos type, actions, identifier, privileges, purpose, consentType y recurringIndicator serán obligatorios.
+
+  - El campo purpose es un campo informativo abierto sin que se pueda utilizar para ninguna restricción.
+
+  - Cuando recurringIndicator = true, el campo frequency será obligatorio, siguiendo el estándar RFC 5545.
+
+  - La coherencia entre scope ↔ actions deberá ser validada por el Authorization Server (IPI/IPC).
+
+  - Los consentimientos deberán identificarse con un grantId único y estados auditables (ej. AwaitingAuthorisation, Authorised, Revoked).
+
+  - Las revocaciones deberán informarse a las entidades de forma asíncrona.
+
+8.  Consentimiento
+
+8.1.  Descripción
+
+El consentimiento constituye el fundamento legal y técnico del SFA.
+
+De acuerdo con FAPI 2.0 y el Anexo 3 de la NCG 514, todo acceso a información o ejecución de pagos por parte de un PSBI o PSIP deberá contar con un consentimiento:
+
+  - Expreso y específico, otorgado por el Usuario Final.
+
+  - Verificable y trazable durante todo su ciclo de vida.
+
+  - Revocable en tiempo real.
+
+El consentimiento se representará como un grant con identificador único (grantId), gestionado mediante RAR (Cap. 7).
+
+8.2.  Principios del consentimiento en el SFA
+
+  - Expreso y específico: autorización de recursos, acciones y finalidades específicas.
+
+  - Duradero y verificable: los consentimientos deberán conservarse por un mínimo de 5 años, incluso si fueron revocados o expirados.
+
+  - Revocable en tiempo real: todos los estados deberán reflejarse inmediatamente en el Authorization Server (IPI/IPC) y se comunicará a los participantes la revocación.
+
+  - Auditado: cada consentimiento deberá contar con trazabilidad completa (grantId, estado, logs de cambios).
+
+  - No condicionado: queda prohibido condicionar servicios a consentimientos innecesarios o inducir mediante dark patterns.
+
+8.3.  Estados de un consentimiento
+
+| Estado | Descripción |
+| Pendiente | Este estado indica que la solicitud de consentimiento se encuentra a la espera de autorización en el ambiente de la IPI/IPC, particularmente en los casos de actuación conjunta. |
+| Autorizado | Este estado indica que el consentimiento creado en ambiente de la PSBI/PSIP, fue autorizado por parte de él o los usuarios finales requeridos en la IPI/IPC mediante el proceso de autenticación, estando el consentimiento activo. |
+| Rechazado | Este estado indica que la solicitud de consentimiento ha sido rechazada por el usuario final o por uno o más de los firmantes en los casos de actuación conjunta, en el ambiente de la IPI/IPC. |
+| Revocado | Este estado indica que el consentimiento previamente autorizado fue revocado por el usuario final. |
+| Expirado | Este estado indica que el consentimiento expiró por haberse cumplido el plazo para el cual fue otorgado, que no puede ser superior al límite regulatorio. |
+
+8.4.  Requisitos
+
+  - Todos los consentimientos deberán generarse mediante RAR conforme al Cap. 7.
+
+  - Cada consentimiento deberá contar con un grantId único, emitido por el Authorization Server (IPI/IPC).
+
+  - El campo purpose en authorization_details es un campo informativo que no deberá ser usado para ninguna restricción.
+
+  - El campo validTo no podrá exceder los límites regulatorios:
+
+    - Datos: vigencia máxima de 36 meses.
+
+    - Pagos: vigencia máxima de 36 meses para los casos de uso de Iniciación de pagos excepto para el Pago Único Programado que será de 90 días.
+
+  - Los Participantes deberán ofrecer al Usuario Final un Panel de control de consentimientos que permita visualizar, auditar y revocar consentimientos en todo momento.
+
+  - La revocación deberá propagarse a los participantes de forma asíncrona.
+
+  - Los consentimientos deberán almacenarse de forma íntegra y verificable por un período mínimo de 5 años.
+
+9.  Dynamic Client Registration (DCR)
+
+9.1.  Descripción
+
+El Dynamic Client Registration (DCR), definido en los RFC 7591 y RFC 7592, permite que los clientes (PSBI y PSIP) se registren dinámicamente en los Authorization Servers (IPI/IPC), utilizando software statements emitidos por el Directorio de Participantes.
+
+En el SFA, DCR es obligatorio para todos los participantes, asegurando un proceso de onboarding automatizado, seguro y auditable.
+
+9.2.  Elementos principales de DCR
+
+| Elemento | Descripción | Cumplimiento |
+| Software statement | JWT firmado por el Directorio con atributos del cliente. | Obligatorio. |
+| Atributos mínimos | Incluye redirect_uri, jwks_uri, organization_id, roles, logo_uri. | Definidos por la CMF. |
+| Validación | Verificación de firma, vigencia, endpoints y certificados. | Obligatoria en IPI/IPC. |
+| Actualización | Uso de RFC 7592 para rotación de certificados o metadatos. | Obligatoria. |
+| Revocación | Invalidez cuando un participante pierde autorización o caduca un certificado. | Reflejada en el Directorio. |
+
+9.3.  Flujo DCR en el SFA
+
+  1. Solicitud inicial
+
+    - El PSBI/PSIP solicita registro enviando un software statement emitido por el Directorio.
+
+  2. Validación
+
+    - El Authorization Server valida la firma, vigencia y atributos del software statement.
+
+  3. Registro exitoso
+
+    - El cliente recibe su client_id y atributos registrados.
+
+  4. Actualizaciones
+
+    - Cualquier modificación de redirect_uri, jwks_uri o certificados deberá realizarse mediante RFC 7592 v1.0.1 - Dynamic Client Registration .
+
+  5. Revocación
+
+    - El Directorio podrá invalidar software statements o revocar registros en caso de incumplimiento o suspensión.
+
+[image: image-20251229-140303.png]
+
+9.4.  Requisitos
+
+  - Todos los PSBI y PSIP deberán registrarse dinámicamente en cada IPI/IPC mediante DCR.
+
+  - El software statement deberá ser emitido exclusivamente por el Directorio de Participantes, firmado con su clave privada.
+
+  - Los Authorization Servers deberán validar que los atributos incluidos en el software statement correspondan a los valores registrados en el Directorio.
+
+  - El proceso de actualización de metadatos (RFC 7592) será obligatorio, quedando prohibidas modificaciones manuales fuera del flujo DCR.
+
+  - El Directorio de Participantes será la única fuente oficial de emisión, renovación y revocación de software statements.
+
+10.  Certificados y Confianza
+
+10.1.  Descripción
+
+La gestión de certificados constituye el núcleo de confianza del SFA.
+
+Los certificados permiten:
+
+  - Validar la identidad de los Participantes.
+
+  - Establecer canales seguros de comunicación (TLS/mTLS).
+
+  - Garantizar la validez de las firmas digitales en tokens y software statements.
+
+El Directorio de Participantes, administrado por la CMF, será la única fuente de confianza para la validación de certificados de identidad, transporte y firma.
+
+10.2.  Tipos de certificados en el SFA
+
+| Tipo | Uso principal | Cumplimiento |
+| Certificado de transporte (TLS/mTLS) | Establecer canales seguros entre clientes y servidores. | Obligatorio. |
+| Certificado de firma de tokens/JWT | ID Tokens y Access Tokens. | Obligatorio. Claves públicas registradas en el Directorio (JWKS). |
+| Certificado de software statement | Validar onboarding vía DCR. | Obligatorio. Emitido por el Directorio. |
+
+10.3.  Requisitos
+
+  - Todos los Participantes deberán utilizar certificados emitidos por CAs aceptadas por la CMF.
+
+  - Todos los certificados deberán estar inscritos y validados en el Directorio de Participantes.
+
+  - Los certificados de transporte deberán rotarse periódicamente según la política de ciclo de vida definido por la CMF.
+
+  - Todos los dominios asociados a APIs del SFA deberán implementar DNSSEC y registros CAA, limitando qué CAs pueden emitir certificados.
+
+  - Son requeridos certificados con validación extendida (EV) según se indica en la sección VI Requerimientos de seguridad del Anexo 3.
+
+  - La revocación de un certificado deberá reflejarse en el Directorio y propagarse a todos los Participantes.
+
+11.  Eventos, Revocación y Notificación
+
+11.1.  Descripción
+
+La revocación en tiempo real de tokens, consentimientos y certificados es fundamental para preservar la seguridad del SFA.
+
+Este capítulo define los mecanismos obligatorios de revocación y notificación asíncrona entre Participantes, garantizando la sincronización inmediata en el Directorio de Participantes y en el Panel de gestión del Consentimiento
+
+11.2.  Tipos de eventos de revocación
+
+| Tipo | Descripción | Cumplimiento |
+| Revocación de tokens | Invalidación de access y refresh tokens vía /revoke. | Obligatoria. |
+| Revocación de certificados | Invalidez de certificados de cliente/servidor. | Obligatoria, reflejada en el Directorio. |
+| Notificación de eventos | Comunicación de cambios mediante webhooks/CloudEvents. | Obligatoria. |
+
+11.3.  Requisitos
+
+  - La revocación de certificados deberá registrarse en el Directorio de Participantes, con notificación automática a todos los actores.
+
+  - Todos los Participantes deberán implementar endpoints para recibir notificaciones de eventos de revocación.
+
+  - Los eventos deberán cumplir con el estándar definido por CMF, incluyendo metadatos de tiempo, tipo de evento y entidad afectada.
+
+  - La CMF establecerá los SLA máximos de propagación (ej. ≤ 5 minutos).

@@ -278,7 +278,7 @@ class ValidateManifestTest(unittest.TestCase):
     def test_unknown_role_is_rejected(self):
         m = self.manifest()
         m["documents"]["rfc6749"]["versions"].append({"role": "lastest", "file": "ietf/rfc6749bis.txt"})
-        self.assertEqual(["rfc6749: unknown role 'lastest', must be 'linked' or 'latest'"],
+        self.assertEqual(["rfc6749: unknown role 'lastest', must be one of linked, latest, translation"],
                          sl.validate_manifest(m, self.LINKS))
 
     def test_file_shared_by_two_versions_is_rejected(self):
@@ -291,19 +291,164 @@ class ValidateManifestTest(unittest.TestCase):
         m = self.manifest()
         m["documents"]["rfc6749"]["versions"][0]["file"] = "/etc/passwd"
         errors = sl.validate_manifest(m, self.LINKS)
-        self.assertTrue(any("must be a relative ietf/... or openid/... path" in e for e in errors), errors)
+        self.assertTrue(any("must be a relative ietf/..., openid/... or cmf/... path" in e for e in errors), errors)
 
     def test_dotdot_file_path_is_rejected(self):
         m = self.manifest()
         m["documents"]["rfc6749"]["versions"][0]["file"] = "ietf/../../etc/passwd"
         errors = sl.validate_manifest(m, self.LINKS)
-        self.assertTrue(any("must be a relative ietf/... or openid/... path" in e for e in errors), errors)
+        self.assertTrue(any("must be a relative ietf/..., openid/... or cmf/... path" in e for e in errors), errors)
 
-    def test_file_path_outside_ietf_or_openid_is_rejected(self):
+    def test_cmf_file_path_is_accepted(self):
+        m = self.manifest()
+        m["documents"]["rfc6749"]["versions"][0]["file"] = "cmf/rfc6749.es.txt"
+        self.assertEqual([], sl.validate_manifest(m, self.LINKS))
+
+    def test_translation_must_name_the_linked_hash_it_translates(self):
+        m = self.manifest()
+        m["documents"]["rfc6749"]["versions"][0]["sha256"] = "abc"
+        m["documents"]["rfc6749"]["versions"].append({"role": "translation", "file": "ietf/rfc6749.en.txt",
+                                                      "sha256": "def", "translates_sha256": "abc"})
+        self.assertEqual([], sl.validate_manifest(m, self.LINKS))
+        m["documents"]["rfc6749"]["versions"][1]["translates_sha256"] = "old"
+        errors = sl.validate_manifest(m, self.LINKS)
+        self.assertTrue(any("translates an earlier text" in e for e in errors), errors)
+
+    def test_file_path_outside_the_library_directories_is_rejected(self):
         m = self.manifest()
         m["documents"]["rfc6749"]["versions"][0]["file"] = "profiles/rfc6749.txt"
         errors = sl.validate_manifest(m, self.LINKS)
-        self.assertTrue(any("must be a relative ietf/... or openid/... path" in e for e in errors), errors)
+        self.assertTrue(any("must be a relative ietf/..., openid/... or cmf/... path" in e for e in errors), errors)
+
+
+class ConfluenceTextTest(unittest.TestCase):
+    def test_nested_lists_are_indented_and_an_item_is_one_line(self):
+        self.assertEqual("  - uno\n\n  - dos\n\n    - tres\n\n  1. a\n\nb\n",
+                         sl.confluence_to_text.render("<ul><li><p>uno</p></li><li>dos<ul><li><p>tres</p></li></ul></li></ul><ol><li><p>a</p><p>b</p></li></ol>"))
+
+    def test_headings_are_numbered_by_position(self):
+        self.assertEqual("1.  Alcance\n\n1.1.  Perfil\n\n2.  Otro\n",
+                         sl.confluence_to_text.render("<h1>Alcance</h1><h2>Perfil</h2><h1>Otro</h1>"))
+
+    def test_a_skipped_heading_level_does_not_repeat_a_number(self):
+        self.assertEqual("1.  Uno\n\n1.1.  Salta un nivel\n\n1.2.  Hermano\n\n1.2.1.  Hijo\n\n2.  Dos\n",
+                         sl.confluence_to_text.render("<h2>Uno</h2><h4>Salta un nivel</h4><h3>Hermano</h3><h4>Hijo</h4><h2>Dos</h2>"))
+
+    def test_a_heading_that_starts_with_a_number_keeps_it(self):
+        self.assertEqual("6.  Seguridad\n\n6.1.  Perfil\n\n6.2.  Claves\n\n6.3.  Sin número\n",
+                         sl.confluence_to_text.render("<h1>6 Seguridad</h1><h2>6.1 Perfil</h2><h2>6.2. Claves</h2><h2>Sin número</h2>"))
+
+    def test_table_rows_are_one_line_each_with_lists_inline(self):
+        self.assertEqual("| A | B |\n| x | - y - z |\n",
+                         sl.confluence_to_text.render("<table><tr><th>A</th><th>B</th></tr><tr><td><p>x</p></td><td><ul><li>y</li><li>z</li></ul></td></tr></table>"))
+
+
+    def test_inline_code_that_touches_a_word_is_set_apart(self):
+        self.assertEqual("con el serialNumber del y grant_revoke. (tls_client_auth), a b\n\n| el id x |\n",
+                         sl.confluence_to_text.render(
+                             "<p>con el<code>serialNumber</code>del y<code>grant_revoke</code>. (<code>tls_client_auth</code>), "
+                             "<code>a</code><code>b</code></p><table><tr><td>el<code>id</code>x</td></tr></table>"))
+
+    def test_code_block_text_is_kept_as_it_is(self):
+        self.assertEqual("    ab\n", sl.confluence_to_text.render("<pre>a<code>b</code></pre>"))
+
+
+class ConfluenceRenderTest(unittest.TestCase):
+    VIEW = ('<h1>Alcance</h1><ul><li><p>uno</p></li></ul><h2>Perfil</h2><p>texto '
+            '<img src="https://w/download/attachments/1/flujo%20a.png?api=v2&amp;v=1"></p>')
+    PAGE = json.dumps({"id": "1", "title": "v1 - Perfil", "body": {"export_view": {"value": VIEW}}}).encode()
+
+    def test_confluence_page_is_rendered_and_its_source_kept_beside_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            version = {"role": "linked", "file": "cmf/perfil-1.es.txt", "source_url": "https://w/rest/1",
+                       "source_format": "confluence"}
+            fetch = lambda url: self.PAGE if url == "https://w/rest/1" else b"PNG " + url.encode()
+            dest = os.path.join(d, "cmf", "perfil-1.es.txt")
+            sl.render_version(version, "https://w/page", dest, fetch=fetch)
+            self.assertEqual("v1 - Perfil\n\n1.  Alcance\n\n  - uno\n\n1.1.  Perfil\n\ntexto [image: flujo%20a.png]\n",
+                             pathlib.Path(dest).read_text(encoding="utf-8"))
+            source = pathlib.Path(d, "cmf", "source", "perfil-1")
+            self.assertEqual(self.PAGE, (source / "page.json").read_bytes())
+            self.assertEqual(b"PNG https://w/download/attachments/1/flujo%20a.png?api=v2&v=1", (source / "flujo a.png").read_bytes())
+            self.assertEqual(hashlib.sha256(self.PAGE).hexdigest(), version["source_sha256"])
+            self.assertEqual({"flujo a.png": hashlib.sha256((source / "flujo a.png").read_bytes()).hexdigest()},
+                             version["source_images"])
+            self.assertEqual(hashlib.sha256(pathlib.Path(dest).read_bytes()).hexdigest(), version["sha256"])
+
+    def _render_with_image(self, src, d):
+        page = json.dumps({"id": "1", "title": "T", "body": {"export_view": {"value": '<h1>A</h1><img src="%s">' % src}}})
+        fetched = []
+        version = {"role": "linked", "file": "cmf/x.es.txt", "source_url": "https://w/rest/1", "source_format": "confluence"}
+        try:
+            sl.render_version(version, "https://w/page", os.path.join(d, "cmf", "x.es.txt"),
+                              fetch=lambda url: fetched.append(url) or page.encode())
+        finally:
+            self.fetched = fetched
+
+    def test_images_that_are_not_attachments_of_the_pages_own_host_are_not_fetched(self):
+        for src in ("file:///etc/passwd/download/attachments/a.png",
+                    "http://w/download/attachments/1/a.png",
+                    "https://elsewhere/download/attachments/1/a.png",
+                    "https://w/other/a.png?x=/download/attachments/",
+                    "https://w/images/icons/emoticons/smile.png"):
+            with self.subTest(src=src), tempfile.TemporaryDirectory() as d:
+                self._render_with_image(src, d)
+                self.assertEqual(["https://w/rest/1"], self.fetched)
+                self.assertEqual(["page.json"], os.listdir(os.path.join(d, "cmf", "source", "x")))
+
+    def test_attachment_with_an_unsafe_file_name_is_rejected_and_nothing_is_written(self):
+        for src in ("https://w/download/attachments/1/page.json",
+                    "https://w/download/attachments/1/..%2Fa.png",
+                    "https://w/download/attachments/1/.png",
+                    "https://w/download/attachments/1/",
+                    "https://w/download/attachments/2/a.png",
+                    "https://w/download/attachments/11/a.png"):
+            with self.subTest(src=src), tempfile.TemporaryDirectory() as d:
+                with self.assertRaises(ValueError):
+                    self._render_with_image(src, d)
+                self.assertEqual(["https://w/rest/1"], self.fetched)
+                self.assertEqual([], os.listdir(os.path.join(d, "cmf")))
+
+    def test_two_different_images_with_one_file_name_are_rejected_and_nothing_is_written(self):
+        with tempfile.TemporaryDirectory() as d:
+            page = json.dumps({"id": "1", "title": "T", "body": {"export_view": {
+                "value": '<h1>A</h1><img src="https://w/download/attachments/1/a.png?version=1">'
+                         '<img src="https://w/download/attachments/1/a.png?version=2">'
+                         '<img src="https://w/download/attachments/1/a.png?version=2">'}}}).encode()
+            version = {"role": "linked", "file": "cmf/x.es.txt", "source_url": "https://w/rest/1", "source_format": "confluence"}
+            with self.assertRaisesRegex(ValueError, "two different images named 'a.png'"):
+                sl.render_version(version, "https://w/page", os.path.join(d, "cmf", "x.es.txt"), fetch=lambda url: page)
+            self.assertEqual([], os.listdir(os.path.join(d, "cmf")))
+
+    def test_failed_image_fetch_leaves_the_stored_source_untouched(self):
+        with tempfile.TemporaryDirectory() as d:
+            page = json.dumps({"id": "1", "title": "T", "body": {"export_view": {
+                "value": '<h1>A</h1><img src="https://w/download/attachments/1/a.png">'}}}).encode()
+            def fetch(url):
+                if url.endswith("a.png"):
+                    raise OSError("boom")
+                return page
+            version = {"role": "linked", "file": "cmf/x.es.txt", "source_url": "https://w/rest/1", "source_format": "confluence"}
+            with self.assertRaises(OSError):
+                sl.render_version(version, "https://w/page", os.path.join(d, "cmf", "x.es.txt"), fetch=fetch)
+            self.assertEqual([], os.listdir(os.path.join(d, "cmf")))
+
+    def test_confluence_page_without_headings_is_rejected_and_not_written(self):
+        for view in ("<p>Sign in</p>", "<ol><li>Log in</li><li><p>Wait</p></li></ol>"):
+            with self.subTest(view=view), tempfile.TemporaryDirectory() as d:
+                page = json.dumps({"id": "1", "title": "Login", "body": {"export_view": {"value": view}}}).encode()
+                version = {"role": "linked", "file": "cmf/x.es.txt", "source_url": "u", "source_format": "confluence"}
+                dest = os.path.join(d, "cmf", "x.es.txt")
+                with self.assertRaises(sl.HeadingMismatch):
+                    sl.render_version(version, "https://w/page", dest, fetch=lambda url: page)
+                self.assertFalse(os.path.exists(dest))
+                self.assertFalse(os.path.exists(os.path.join(d, "cmf", "source")))
+
+    def test_an_ordered_list_item_is_not_a_heading(self):
+        page = json.dumps({"title": "T", "body": {"export_view": {
+            "value": "<h1>Uno</h1><ol><li>primero</li><li>segundo</li></ol><h1>Dos</h1>"}}})
+        self.assertEqual({"1": "uno", "2": "dos"},
+                         {n: t.lower() for n, t in sl.text_headings(sl.confluence_to_text.page_text(page)).items()})
 
 
 class RenderTest(unittest.TestCase):
@@ -503,6 +648,91 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(0, rc)
         self.assertEqual(["linked"], self.rendered)
 
+    def add_translation(self, text=None, **extra):
+        manifest = self.read_manifest()
+        manifest["documents"]["doc"]["versions"].append({"role": "translation", "file": "ietf/linked.en.txt", **extra})
+        self.write_manifest(manifest)
+        if text is not None:
+            pathlib.Path(self.specs, "ietf", "linked.en.txt").write_text(text)
+
+    def linked_sha(self):
+        return self.read_manifest()["documents"]["doc"]["versions"][0]["sha256"]
+
+    def recorded_translation(self, **extra):
+        self.add_translation("in English", **{"sha256": hashlib.sha256(b"in English").hexdigest(),
+                                              "translates_sha256": self.linked_sha(), **extra})
+
+    def test_translation_is_never_rendered_and_its_hash_is_recorded_with_the_linked_hash(self):
+        self.add_translation("in English")
+        rc, out = self.sync()
+        self.assertEqual(0, rc)
+        self.assertEqual([], self.rendered)
+        self.assertIn("hash recorded", out)
+        translation = self.read_manifest()["documents"]["doc"]["versions"][2]
+        self.assertEqual(hashlib.sha256(b"in English").hexdigest(), translation["sha256"])
+        self.assertEqual(self.linked_sha(), translation["translates_sha256"])
+
+    def test_missing_translation_is_an_error(self):
+        self.add_translation()
+        rc, out = self.sync()
+        self.assertEqual(1, rc)
+        self.assertIn("a translation is written by hand", out)
+
+    def test_up_to_date_translation_is_verified_silently(self):
+        self.recorded_translation()
+        self.assertEqual((0, ""), self.sync())
+
+    def test_edited_translation_with_a_recorded_hash_is_an_error(self):
+        self.recorded_translation()
+        pathlib.Path(self.specs, "ietf", "linked.en.txt").write_text("edited")
+        rc, out = self.sync()
+        self.assertEqual(1, rc)
+        self.assertIn("ietf/linked.en.txt does not match the sha256", out)
+
+    def test_translation_of_an_earlier_linked_text_is_an_error(self):
+        self.recorded_translation(translates_sha256="older")
+        rc, out = self.sync()
+        self.assertEqual(1, rc)
+        self.assertIn("ietf/linked.en.txt translates an earlier text", out)
+
+    def test_refresh_of_latest_leaves_the_translation_alone(self):
+        self.recorded_translation()
+        rc, out = self.sync(refresh="doc")
+        self.assertEqual((0, ["latest"]), (rc, self.rendered))
+        self.assertNotIn("translat", out)
+
+    def test_refresh_linked_that_changes_the_text_fails_until_the_translation_is_revised(self):
+        self.recorded_translation()
+        rc, out = self.sync(refresh_linked="doc")
+        self.assertEqual(1, rc)
+        self.assertEqual(["linked"], self.rendered)
+        self.assertIn("ietf/linked.en.txt translates the text just replaced", out)
+        self.assertEqual("in English", pathlib.Path(self.specs, "ietf", "linked.en.txt").read_text())
+        # The fake render records "new" instead of the file's hash, so give the linked version its real one.
+        manifest = self.read_manifest()
+        real = hashlib.sha256(b"refreshed").hexdigest()
+        manifest["documents"]["doc"]["versions"][0]["sha256"] = real
+        self.write_manifest(manifest)
+        # Syncing again does not accept the untouched translation.
+        rc, out = self.sync()
+        self.assertEqual(1, rc)
+        self.assertIn("ietf/linked.en.txt translates an earlier text", out)
+        # Deleting its hash says it matches the new text; it is then tied to the new linked hash.
+        del manifest["documents"]["doc"]["versions"][2]["sha256"]
+        self.write_manifest(manifest)
+        rc, out = self.sync()
+        self.assertEqual(0, rc)
+        self.assertEqual(real, self.read_manifest()["documents"]["doc"]["versions"][2]["translates_sha256"])
+
+    def test_refresh_linked_that_leaves_the_text_unchanged_keeps_the_translation(self):
+        self.recorded_translation()
+        manifest = self.read_manifest()
+        manifest["documents"]["doc"]["versions"][0]["sha256"] = "new"
+        manifest["documents"]["doc"]["versions"][2]["translates_sha256"] = "new"
+        self.write_manifest(manifest)
+        self.assertEqual((0, ["linked"]), (self.sync(refresh_linked="doc")[0], self.rendered))
+        self.assertIn("sha256", self.read_manifest()["documents"]["doc"]["versions"][2])
+
     def test_refresh_of_a_document_with_no_latest_version_is_an_error(self):
         manifest = self.read_manifest()
         del manifest["documents"]["doc"]["versions"][1]
@@ -652,6 +882,45 @@ class CheckTest(unittest.TestCase):
         rc, out = self.check()
         self.assertEqual(1, rc)
         self.assertIn("ietf/orphan.txt: orphan", out)
+
+    def test_confluence_source_images_are_verified(self):
+        os.remove(os.path.join(self.specs, "ietf", "orphan.txt"))
+        source = pathlib.Path(self.specs, "cmf", "source", "p")
+        source.mkdir(parents=True)
+        pathlib.Path(self.specs, "cmf", "p.es.txt").write_bytes(b"x")
+        (source / "page.json").write_bytes(b"{}")
+        (source / "a.png").write_bytes(b"png")
+        manifest = json.loads(pathlib.Path(self.manifest_path).read_text())
+        manifest["documents"]["doc"]["versions"][0].update(
+            file="cmf/p.es.txt", source_format="confluence", source_sha256=hashlib.sha256(b"{}").hexdigest(),
+            source_images={"a.png": hashlib.sha256(b"png").hexdigest()})
+        pathlib.Path(self.manifest_path).write_text(json.dumps(manifest))
+        os.remove(os.path.join(self.specs, "ietf", "rfc1.txt"))
+        self.assertEqual(0, self.check()[0])
+        (source / "a.png").write_bytes(b"other")
+        self.assertIn("cmf/source/p/a.png is missing or is not the sha256", self.check()[1])
+        os.remove(source / "a.png")
+        self.assertIn("cmf/source/p/a.png is missing or is not the sha256", self.check()[1])
+        (source / "a.png").write_bytes(b"png")
+        (source / "b.png").write_bytes(b"extra")
+        self.assertIn("cmf/source/p/b.png: orphan", self.check()[1])
+
+    def test_translation_must_keep_the_section_numbers_of_the_text_it_translates(self):
+        os.remove(os.path.join(self.specs, "ietf", "orphan.txt"))
+        pathlib.Path(self.specs, "ietf", "rfc1.txt").write_bytes(b"1.  Uno\n\n1.1.  Dos\n")
+        manifest = json.loads(pathlib.Path(self.manifest_path).read_text())
+        linked = manifest["documents"]["doc"]["versions"][0]
+        linked["sha256"] = hashlib.sha256(b"1.  Uno\n\n1.1.  Dos\n").hexdigest()
+        for text, ok in ((b"1.  One\n\n1.1.  Two\n", True), (b"1.  One\n\n2.  Two\n", False), (b"1.  One\n", False),
+                         (b"1.  One\n\n1.1.  Two\n\n1.  Again\n", False)):
+            pathlib.Path(self.specs, "ietf", "rfc1.en.txt").write_bytes(text)
+            manifest["documents"]["doc"]["versions"][1:] = [{
+                "role": "translation", "file": "ietf/rfc1.en.txt", "sha256": hashlib.sha256(text).hexdigest(),
+                "translates_sha256": linked["sha256"]}]
+            pathlib.Path(self.manifest_path).write_text(json.dumps(manifest))
+            rc, out = self.check()
+            self.assertEqual(ok, rc == 0, out)
+            self.assertEqual(not ok, "does not have the same section numbers" in out)
 
     def test_referenced_file_is_not_reported_as_orphan(self):
         rc, out = self.check()

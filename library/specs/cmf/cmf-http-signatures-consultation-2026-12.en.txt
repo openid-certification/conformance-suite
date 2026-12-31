@@ -1,0 +1,419 @@
+[Unofficial working translation into English by the OIDF certification team. The Spanish
+text (cmf-http-signatures-consultation-2026-12.es.txt) is authoritative.
+Source: https://openfinancechile.atlassian.net/wiki/spaces/OFAC/pages/856490414/Actualizaci+n+Perfil+de+firma+de+mensajes+HTTP
+Confluence page id: 856490414. Version label: none (public consultation proposal published 2026-12-22). Fetched: 2026-12-31.
+Translation convention, and how this translation was made and checked: see "CMF (Chile Open Finance)"
+in library/README.md.]
+
+Update to the HTTP message signing profile (Actualización Perfil de firma de mensajes HTTP)
+
+1.  General description
+
+This profile specifies how clients and resource servers of the Open Finance System (Sistema de Finanzas Abiertas, SFA) sign and verify the requests and responses of the regulated resource APIs, by means of HTTP Message Signatures (RFC 9421) and the Content-Digest header (RFC 9530).
+
+The SFA adopts the FAPI 2.0 Http Signatures specification of the OpenID Foundation, which pursues the non-repudiation goals NR5 (resource requests) and NR6 (resource responses) on top of the FAPI 2.0 Security Profile. This profile reproduces its requirements and makes concrete the aspects that RFC 9421 §1.4 requires each application to define and that FAPI 2.0 Http Signatures leaves open: the permitted algorithms and the way of obtaining the keys (section 6.2).
+
+| Role | Who |
+| Client | PSBI (information) or PSIP (payments) |
+| Resource server | IPI (serves the PSBI) or IPC (serves the PSIP) |
+
+Relationship with other security specifications:
+
+  - The signing of JWS/JWT objects (PAR request objects, client_assertion, software statements, SSA and JWTs of the Directory) is governed by https://openfinancechile.atlassian.net/wiki/spaces/FAD/pages/43614232.
+
+  - The signing of event notifications is governed by https://openfinancechile.atlassian.net/wiki/spaces/FAD/pages/222461953.
+
+  - This profile covers only the HTTP message of the regulated resource APIs: method, URI, headers and body.
+
+2.  Scope
+
+What is signed: every request to a regulated resource API in the CMF catalogue, for all HTTP methods, and the response to that request.
+
+What is not signed:
+
+  - the Open Data APIs;
+
+  - the endpoints of the Authorization Server (PAR, authorization, token, userinfo, introspection, revocation, Grant Management, DCR).
+
+3.  Conventions
+
+The terms "deberá", "no deberá", "debería", "no debería", "podrá" and "puede" are interpreted in accordance with the ISO Directives, Part 2, as in the FAPI 2.0 specifications (they are equivalent to "shall", "shall not", "should", "should not", "may" and "can").
+
+Each requirement indicates in parentheses the clause of FAPI 2.0 Http Signatures or of RFC 9421 from which it derives.
+
+4.  Normative references
+
+| Source | Document / standard |
+| OpenID Foundation | FAPI 2.0 Http Signatures (draft, 26 June 2026) |
+| OpenID Foundation | FAPI 2.0 Security Profile |
+| OpenID Foundation | FAPI 2.0 Attacker Model (non-repudiation goals NR5 and NR6) |
+| IETF | RFC 9421: HTTP Message Signatures |
+| IETF | RFC 9530: Digest Fields (Content-Digest) |
+| IETF | RFC 8941: Structured Field Values for HTTP |
+| IETF | RFC 7517: JSON Web Key (JWK) |
+| IETF | RFC 7518: JSON Web Algorithms (JWA), §3.5 PS256 |
+| IETF | RFC 8705: OAuth 2.0 Mutual-TLS Client Authentication and Certificate-Bound Access Tokens |
+| Financial Market Commission (Comisión para el Mercado Financiero, CMF) | NCG 514 (Anexo 3) |
+
+5.  Terms
+
+| Term | Meaning |
+| Covered component (Componente cubierto) | Element of the HTTP message included in the signature: a derived component (@method, @target-uri, @status) or a header (authorization, content-digest…). RFC 9421 §2. |
+| Signature base (Base de firma) | String that is signed: one line per covered component ("name": value) plus the "@signature-params" line. RFC 9421 §2.5. |
+| Signature-Input | Header with the list of covered components and the signature parameters, under a label. RFC 9421 §4.1. |
+| Signature | Header with the signature value, in base64, under the same label. RFC 9421 §4.2. |
+| Label (Etiqueta) | Name that associates an entry of Signature-Input with its value in Signature (for example, sig1). |
+| Content-Digest | Header with the hash of the message content. RFC 9530. |
+| created | Signature parameter with the time of its creation, in Unix seconds (integer). RFC 9421 §2.3. |
+| keyid | Signature parameter that identifies the signing key. RFC 9421 §2.3. |
+| tag | Signature parameter that identifies its profile: fapi-2-request or fapi-2-response. RFC 9421 §2.3. |
+| ;req | Marker of a component of the response that is taken from the request to which it responds. RFC 9421 §2.4. |
+
+6.  Signing profile
+
+6.1.  Profile
+
+Requests and responses are signed with HTTP Message Signatures (RFC 9421). The body is protected with the Content-Digest header (RFC 9530), which is covered by the signature. Each signed message carries the Signature-Input and Signature headers and, when it has a body, Content-Digest (FAPI 2.0 Http Signatures §5.1).
+
+  - Request signature: covers as a minimum the method, the complete URI, the Authorization header and, if there is a body, its digest. It carries tag="fapi-2-request".
+
+  - Response signature: covers as a minimum the status code and, if there is a body, its digest. It is bound to the request it responds to by covering, with ;req, the method, the URI, the digest and the signature of the request. It carries tag="fapi-2-response".
+
+6.2.  Algorithm and keys
+
+RFC 9421 §1.4 establishes that each application shall specify the set of permitted signature algorithms and the way of obtaining the verification keys. FAPI 2.0 Http Signatures does not fix them (§5.3.1.2 and §5.3.2.2). In the SFA:
+
+  1. the only permitted algorithm is PS256: RSASSA-PSS with SHA-256, MGF1 with SHA-256 and a salt of 32 bytes (RFC 7518 §3.5). It is a JOSE algorithm, so its JWS definition determines the signature and hash algorithm (RFC 9421 §3.3.7);
+
+  2. with JOSE algorithms, the alg parameter is not used: JWA values are not included as signature parameters and the algorithm is indicated by means of the JWK (RFC 9421 §3.3.7). The signing keys are published as RSA JWKs with alg = PS256 and use = sig;
+
+  3. the verifier determines the algorithm in accordance with RFC 9421 §3.2, step 6: it starts from the permitted set ({PS256}) and takes the algorithm indicated in the key. If the signature also carries the alg parameter, that algorithm shall be the same; if it is not, or does not belong to the permitted set, verification fails;
+
+  4. the public keys are obtained from the Participant Directory (Directorio de Participantes): those of the clients, from the JWKS of the registered client; those of the resource servers, from the ones that each IPI/IPC publishes for its resource server (section 6.4.3). If the signature identifies a key that the verifier does not know or does not consider valid for the request, verification fails (RFC 9421 §3.2, step 5);
+
+  5. signers should include the keyid parameter with the kid of the key in their JWKS, which is the usual means of identifying the key (RFC 9421 §1.4; FAPI 2.0 Http Signatures §5.3.1.2, note).
+
+6.3.  Requirements for resource requests
+
+6.3.1.  Clients (signer)
+
+Clients (FAPI 2.0 Http Signatures §5.3.1.1):
+
+  1. shall create an HTTP message signature in accordance with RFC 9421;
+
+  2. shall include @method in the signature;
+
+  3. shall include @target-uri in the signature: the complete URI of the request;
+
+  4. shall include the created parameter in the signature;
+
+  5. shall include the tag parameter with the value fapi-2-request;
+
+  6. shall include the authorization header in the signature;
+
+  7. when the request has a body, shall include the content-digest header (RFC 9530) in the signature, and should use a digest method that is independent of the content encoding, such as sha-256.
+
+Note: FAPI 2.0 Http Signatures fixes a minimum coverage. Signers must in addition sign any other element relevant to the protected API.
+
+6.3.2.  Resource servers (verifier)
+
+Resource servers (FAPI 2.0 Http Signatures §5.3.1.2):
+
+  1. shall obtain the valid public key of the client (section 6.2);
+
+  2. shall verify the signature received from the client in accordance with RFC 9421;
+
+  3. shall reject with HTTP status code 401 requests with no signature or with an invalid signature;
+
+  4. shall reject requests that do not have the tag parameter with the value fapi-2-request;
+
+  5. shall reject requests whose signature does not cover @method, @target-uri or Authorization;
+
+  6. shall reject requests whose signature does not have the created parameter, or whose created is outside an acceptable range (1 minute is recommended);
+
+  7. when the request has a body, shall reject requests whose signature does not cover content-digest.
+
+Note: RFC 9421 §3.2.1 obliges all the requirements of this profile to be applied during verification: a signature that does not meet them shall be rejected.
+
+6.4.  Requirements for resource responses
+
+6.4.1.  Resource servers (signer)
+
+Resource servers (FAPI 2.0 Http Signatures §5.3.2.1):
+
+  1. shall create an HTTP message signature for the response in accordance with RFC 9421;
+
+  2. shall cryptographically bind the response to the request by including in the signature, by means of the req parameter (RFC 9421 §2.4), the method, the target-uri and, where applicable, the content-digest of the request;
+
+  3. if the request was signed, shall include in the signature, by means of the req parameter, the signature of the request: "signature";req;key="<label>";
+
+  4. shall include @status in the signature;
+
+  5. shall include the created parameter in the signature;
+
+  6. shall include the tag parameter with the value fapi-2-response;
+
+  7. when the response has a body, shall include the content-digest header (RFC 9530) in the signature, and should use a digest method that is independent of the content encoding, such as sha-256.
+
+Note: RFC 9421 §2.4 advises against including the signature of the request in the response, because a signature of another signature does not transitively cover its components. FAPI 2.0 Http Signatures requires it all the same, in addition to the components of the request in item 2, which are the ones that give that coverage. RFC 9421 §3.2.1 allows each application to add requirements, so the profile prevails.
+
+Note: signing only the value of the request's signature is not enough: all the elements of the request relevant to generating the response must be covered with req (FAPI 2.0 Http Signatures §5.3.2.1, note).
+
+6.4.2.  Clients (verifier)
+
+Clients (FAPI 2.0 Http Signatures §5.3.2.2):
+
+  1. shall obtain the valid public key of the resource server (section 6.2);
+
+  2. shall accept and verify the signature of the response in accordance with RFC 9421;
+
+  3. shall verify that the signature includes @status and the created parameter;
+
+  4. when the response has a body, shall verify that the signature includes content-digest;
+
+  5. shall verify that the signature has the tag parameter with the value fapi-2-response.
+
+Note: as the components of the request are not repeated in the response, the client shall keep the values of its request (method, URI, Content-Digest and signature) until it has verified the signature of the response (RFC 9421 §2.4).
+
+6.4.3.  Keys of the resource servers
+
+To comply with RFC 9421 §1.4 (way of obtaining the keys), the public keys with which resource servers sign their responses are retrieved from the Participant Directory.
+
+Each IPI/IPC shall configure its resource server in the Participant Directory and publish in it the public keys necessary to validate its signatures, as a JWKS (RFC 7517). Each key has kty = RSA, use = sig, alg = PS256 and a kid.
+
+Clients shall retrieve from the Participant Directory the keys published for the resource server they call, and choose the key by keyid when the signature includes it.
+
+This profile does not specify key rotation or caching of the JWKS.
+
+7.  Errors
+
+The resource server rejects with HTTP status code 401 requests with no signature or with an invalid signature (FAPI 2.0 Http Signatures §5.3.1.2). Neither FAPI 2.0 Http Signatures nor RFC 9421 defines the content of the error body.
+
+8.  Security considerations
+
+8.1.  Response bound to the request
+
+The response covers, with ;req, the method, the URI and the digest of the request, and its signature. Therefore, a response cannot be presented as the response to another request, and its status code cannot be changed without breaking the signature.
+
+8.2.  Intermediaries
+
+@target-uri is the complete URI of the request, with its scheme and its host (RFC 9421 §2.2.2). If a gateway, WAF or load balancer between the signer and the verifier alters the host, the path, the query, the Authorization header, the body or its encoding, the signature will not verify. If an intermediary terminates TLS, the verifier must reconstruct @target-uri with the URI that the client used.
+
+8.3.  Digest over the transmitted bytes
+
+Content-Digest is calculated over the content as transmitted (RFC 9530). Re-serialising the JSON, even if it is equivalent, changes the digest.
+
+8.4.  Replay
+
+Neither FAPI 2.0 Http Signatures nor RFC 9421 requires replay of a signature to be detected. RFC 9421 §7.2.2 describes the mitigations: covering sufficient parts of the message, limiting validity with created (here, 1 minute) and, optionally, using the nonce parameter. Non-idempotent operations are additionally protected with x-idempotency-key.
+
+8.5.  Identity of the signer
+
+Binding a signature to a real-world identity is outside the scope of FAPI 2.0 Http Signatures (§6.1). In the SFA, that binding is given by the registration of the participant and of its JWKS in the Participant Directory and by certificate management in the SFA (Gestión de certificados en el SFA).
+
+9.  Privacy considerations
+
+Those who store signed messages as evidence of non-repudiation should assess whether it is necessary to store them, because they can contain personal data. If they are stored, adequate access controls shall be applied (FAPI 2.0 Http Signatures §7).
+
+10.  Appendix A. Examples (informative)
+
+10.1.  A.1 Client code: signing the request and verifying the response
+
+    import base64, hashlib, re, time
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import padding
+    
+    PS256 = padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=32)
+    
+    
+    def content_digest(body: bytes) -> str:
+        return "sha-256=:" + base64.b64encode(hashlib.sha256(body).digest()).decode() + ":"
+    
+    
+    def _signature_base(components, params):
+        lines = [f"{name}: {value}" for name, value in components]
+        lines.append(f'"@signature-params": {params}')
+        return "\n".join(lines).encode()
+    
+    
+    def sign_request(method, target_uri, authorization, body: bytes, private_key, kid, created=None):
+        """Cliente: devuelve los headers Content-Digest (si hay body), Signature-Input y Signature."""
+        out = {}
+        comps = [('"@method"', method.upper()),
+                 ('"@target-uri"', target_uri),
+                 ('"authorization"', authorization)]
+        if body:
+            out["Content-Digest"] = content_digest(body)
+            comps.append(('"content-digest"', out["Content-Digest"]))
+        params = ("(" + " ".join(n for n, _ in comps) + ")"
+                  + f';created={created or int(time.time())};keyid="{kid}";tag="fapi-2-request"')
+        sig = private_key.sign(_signature_base(comps, params), PS256, hashes.SHA256())
+        out["Signature-Input"] = f"sig1={params}"
+        out["Signature"] = "sig1=:" + base64.b64encode(sig).decode() + ":"
+        return out
+    
+    
+    def verify_response(status, headers, body: bytes, req_method, req_target_uri, req_headers,
+                        public_key):
+        """Cliente: verifica la firma de la respuesta y su amarre a la solicitud enviada.
+        headers: headers de la respuesta (nombres en minúsculas); req_headers: lo que devolvió sign_request."""
+        label, _, params = headers["signature-input"].partition("=")
+        comps_raw = re.findall(r'"([^"]+)"((?:;[a-z]+(?:="[^"]*")?)*)', params[:params.index(")")])
+        tag = re.search(r';tag="([^"]*)"', params)
+        created = re.search(r";created=(\d+)", params)
+        if not tag or tag.group(1) != "fapi-2-response":
+            raise ValueError("tag distinto de fapi-2-response")
+        if not created:
+            raise ValueError("falta created")
+        names = [n + p for n, p in comps_raw]
+        required = ["@status", "@method;req", "@target-uri;req"] + (["content-digest"] if body else [])
+        if "content-digest" in {k.lower() for k in req_headers}:
+            required.append("content-digest;req")
+        required.append('signature;req;key="sig1"')
+        if any(r not in names for r in required):
+            raise ValueError("la firma no cubre los componentes obligatorios")
+        if body and headers["content-digest"] != content_digest(body):
+            raise ValueError("Content-Digest no coincide con el body")
+        req_sig = req_headers["Signature"].partition("=")[2]
+        values = {"@status": str(status), "content-digest": headers.get("content-digest"),
+                  "@method;req": req_method.upper(), "@target-uri;req": req_target_uri,
+                  "content-digest;req": req_headers.get("Content-Digest"),
+                  'signature;req;key="sig1"': req_sig}
+        comps = [(f'"{n}"{p}', values[n + p]) for n, p in comps_raw]
+        sig = re.search(label + r"=:([A-Za-z0-9+/=]+):", headers["signature"]).group(1)
+        public_key.verify(base64.b64decode(sig), _signature_base(comps, params), PS256, hashes.SHA256())
+
+Notes on the code:
+
+  - PS256 uses RSASSA-PSS with SHA-256, MGF1 with SHA-256 and a salt of 32 bytes.
+
+  - The signature base uses \n line breaks, with no final line break, and the header values with no leading or trailing spaces.
+
+  - verify_response assumes that the request was signed with the label sig1, as sign_request does.
+
+  - To sign responses and verify requests on the server side, it is recommended to use an RFC 9421 library and to apply the requirements of section 6 on top of it.
+
+10.2.  A.2 Test vectors
+
+What they show: vectors 1 and 2 are request signatures. Vectors 3 and 4 are the signatures of the responses to the requests of vectors 1 and 2. All of them verify with the test key. Changing the method, the URI, the access token or the body of a request makes its signature fail. Changing the status code or one byte of the body of a response makes the signature of the response fail, and verifying vector 3 against the request of vector 2 makes the binding fail.
+
+How to use them: PS256 is randomised, so one's own signature over the same base will be different, but it must verify with the same public key. created is 1792775926: omit the validity check when reproducing them offline. The access token in the examples is fictitious.
+
+Test key (for testing only). It is not registered for any participant in any environment.
+
+    {"kty":"RSA","use":"sig","alg":"PS256","kid":"oidf-test-key-1","e":"AQAB","n":"vuRMeSathZ81vV44NuRMSdmJlQmht0Xw6jBWquToO7v07PTDVt-zeL3DgLUYMdh-w1Q3s0oJhUGZbAhWSGIVts38k4EQ-fHuDl-ZcM4pzfwiv0p6S1F6_kxlFtKw71pckrfue2dsgdwpARAlex68tMK7IDOG4PlNLjjb2EJfPqYDVHLXXCHttRirrep_YuoI0QCBC_mvZhzklUV2G366ydr-wI97OzU32AfrbIG_I_EvVgWVmZuzvg30lwOcumeuJiNqvq-6vUxMCgApNL31A_2kXxXjN72ldF1r65CwEuRSc6PPiS2vidizN4Dh4jAVTgaZ8WnOK8d7Z_xOFbbWsw"}
+    
+    -----BEGIN PRIVATE KEY-----
+    MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQC+5Ex5Jq2FnzW9
+    Xjg25ExJ2YmVCaG3RfDqMFaq5Og7u/Ts9MNW37N4vcOAtRgx2H7DVDezSgmFQZls
+    CFZIYhW2zfyTgRD58e4OX5lwzinN/CK/SnpLUXr+TGUW0rDvWlySt+57Z2yB3CkB
+    ECV7Hry0wrsgM4bg+U0uONvYQl8+pgNUctdcIe21GKut6n9i6gjRAIEL+a9mHOSV
+    RXYbfrrJ2v7Aj3s7NTfYB+tsgb8j8S9WBZWZm7O+DfSXA5y6Z64mI2q+r7q9TEwK
+    ACk0vfUD/aRfFeM3vaV0XWvrkLAS5FJzo8+JLa+J2LM3gOHiMBVOBpnxac4rx3tn
+    /E4VttazAgMBAAECggEAHc2XAvM+9DW/NimXrTpHjuAf0t0GGo8Y5fdWEKhcebcG
+    rlgoh0+1vYwjEd00QdQDNovXhm5wvhVX1r4WeoaVzUyrunvUIrHa8POMCUimzjon
+    UqZWIZw/D6Ttw3pxlW0ONvnwiePD1SKCZGAY+ff6jl44yPZCgK1rl2PZLxJtvGH5
+    30MPUm4DUT+x1GGKiVsdOcwSN+uGX862b5ExPayox2Ok5QxfRrborNyZ12b+4j6m
+    Dj07T1GZSPKifw5Mj3Mt8x5/s4pwFGlTmGmxU+3gX43+wRUe5099ogj1rQo9R+zR
+    9ITN4l020R0/r4J+onLI/M7L0ZOFSJy7GJyMcw3EAQKBgQDlnPfHaEcKA1RD20Md
+    oYtJgrKLGhUd1fo3lb4EP0tdNr6dY1ful3hl/k5lhYqEu69Sl6NCclOpJXxwGsGg
+    9VoKjnEeM5Ft7Bqw/wlMe6zGABuDqlYAiODdg9rH5wB2PIr4XlsVrp7+6/x/kjEK
+    y5AnBHr+I+xtgdedJz5fpDKdcwKBgQDU1C4JnEDTTNAjRHVerjbAYkmoLzJ43ESL
+    0LOouzo1pGnvDrlXuJloRhPTdnT4H9zGmqyLSJWv3IYFvn1W5a9uMYFj6SNp3l5w
+    xC1C3LcBcZwdhtEZaj+8F5N2CCsWwXruXZJSy0SaPa7yRpVXQ9MVunBfJV/7rn18
+    cWOIxiCRwQKBgER3d9L4Hya3M2tAeFTflL8Iv+CGmIFbCs+EUTLHBNv4tQINW20D
+    sZ0IJaxUE6fcpzzDhqULnjKzwNVUxSQPxRecvdI5okXav2LDyawKvMwVwB6Urixe
+    pF6pMJWnJhYbm3zP9e0TMsnk6FfJ6eHELWnVBi+92oQU0YxE5W5zcbxNAoGBAK3L
+    WpDUfQdPaYPzKlkXsHQnjvh9Gh0h2gPGeH9n7J/TVAI4JtfgUb2ZxCThTaE0+6de
+    tVnD+yAx12unY1jrlPdKC9wXjKiuQraZLFC2Recy7AYcinHTlpo1MmCnSPB7LLSr
+    yoo7nRjLGCqVwuwQ4bWTmqHHtnqiwaw2N85/5CbBAoGBAJVfpnGnWfEzyFt7W0AS
+    tp3mPRgg9fRVKt4BV/vOk+K8oZzTsIaVhUmBsNQGUeDdURdr01fvSF60gOeKBuGe
+    eK9aWZdLpgUEaLxLgmbq+c8rmXrIT+oTqrd7uM+GgcB5pll4+xdEJXzQ6w0Osu5I
+    ljPkBdOb/d7KvHMTRazWW+IG
+    -----END PRIVATE KEY-----
+
+10.2.1.  Vector 1: GET request with a query and no body
+
+HTTP message:
+
+    GET /accounts/v1/accounts/CL-0001-CTA-OFTEST-12345678/transactions?page=1&fromBookingDate=2026-10-01&toBookingDate=2026-10-23 HTTP/1.1
+    Host: api.banco-ejemplo.cl
+    Authorization: Bearer 2YotnFZFEjr1zCsicMWpAA
+    x-fapi-interaction-id: 5f0c2d1e-8a3b-4c6d-9e7f-102938475600
+    Signature-Input: sig1=("@method" "@target-uri" "authorization");created=1792775926;keyid="oidf-test-key-1";tag="fapi-2-request"
+    Signature: sig1=:L+8Bc3R+uVNtmqkWGUWS6/bnHdtv8JrKkQ/R/s7OT0RpIFqCfqhSZnlk4maRFUU/CDqoERgDYaVA8B+aUzEYA+1mwMkCLpeFQ9/mo8PDdQ7DAtsOvE6SKsazUmJuhvVvJu0IFZfm6aCklaGWSjhhbLP9ZRl+mJsvByFZCE2Lw1YBAj5syXxDhtHWe/dZt0N4i3rTgwTyB5JQg2Iab+1NsAQaDlLwQO0qXrX+JDJoPL5MIjIKe40VVth6CzO5n4cmJhGQYWCAnLZXmTZzh3jGIfiuJu6hgCcK1epSeOS0VqaDJbUEwCqpN08W/BIauU1A2ky9DTQCvAUSlQjcOrO/kA==:
+
+Signature base:
+
+    "@method": GET
+    "@target-uri": https://api.banco-ejemplo.cl/accounts/v1/accounts/CL-0001-CTA-OFTEST-12345678/transactions?page=1&fromBookingDate=2026-10-01&toBookingDate=2026-10-23
+    "authorization": Bearer 2YotnFZFEjr1zCsicMWpAA
+    "@signature-params": ("@method" "@target-uri" "authorization");created=1792775926;keyid="oidf-test-key-1";tag="fapi-2-request"
+
+10.2.2.  Vector 2: POST request with a JSON body
+
+HTTP message:
+
+    POST /single-payments/v1/pn/single-payments HTTP/1.1
+    Host: api.banco-ejemplo.cl
+    Authorization: Bearer 2YotnFZFEjr1zCsicMWpAA
+    x-fapi-interaction-id: 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+    Content-Type: application/json
+    Content-Digest: sha-256=:0lAUAB5ZXtHHsKy19J8VqGySN2Nvo5uwWujHm0zcsac=:
+    Signature-Input: sig1=("@method" "@target-uri" "authorization" "content-digest");created=1792775926;keyid="oidf-test-key-1";tag="fapi-2-request"
+    Signature: sig1=:XeVZ4ZWIZWS3YZiaj4JbH9HTwiiX33jh32QP9H/P6PrhyObN01d9WKMDZwM+cgQ1KyiXSBFlQ0GO7z+dBcKfDvnJ784cOdsIrZ1SBCJBXGrR7vIwo/PY0oS6s1PQ8hBGYuTTEPew7yJFwUQUnbVYVpFQMkqwuTsCTIFTZuBuU6iAZ2KiwpqTP9uEZlYlVf1hIUb5BP5UqFmoUwXc2j4qmagRLYX3ZP4jk6hxgNSQuwY7T2QZZssmSrL4B+o6NxE5xyTGz3iz0HXsFqkY2WfFI9SbbfLpRv8IokeVDh+RHOHxDZfJQuQufBLWIn7otcToBeP8+HFUqisRSGL+Y9pSeA==:
+    
+    {"data":{"instruction":{"amount":{"currency":"CLP","value":1000}}}}
+
+Signature base:
+
+    "@method": POST
+    "@target-uri": https://api.banco-ejemplo.cl/single-payments/v1/pn/single-payments
+    "authorization": Bearer 2YotnFZFEjr1zCsicMWpAA
+    "content-digest": sha-256=:0lAUAB5ZXtHHsKy19J8VqGySN2Nvo5uwWujHm0zcsac=:
+    "@signature-params": ("@method" "@target-uri" "authorization" "content-digest");created=1792775926;keyid="oidf-test-key-1";tag="fapi-2-request"
+
+10.2.3.  Vector 3: 200 response to the request of vector 1
+
+HTTP message:
+
+    HTTP/1.1 200 OK
+    Content-Type: application/json
+    x-fapi-interaction-id: 5f0c2d1e-8a3b-4c6d-9e7f-102938475600
+    Content-Digest: sha-256=:FhEazbzdHKL8/T4OAU5yXzKmNItm7WRE/uDBBOvh6b0=:
+    Signature-Input: res=("@status" "content-digest" "@method";req "@target-uri";req "signature";req;key="sig1");created=1792775926;keyid="oidf-test-key-1";tag="fapi-2-response"
+    Signature: res=:uFouLy+EYT1l86Dlh4kmZzehcH5zi+KA1Tar8wmxqeS6iFZ1EPgiNg1WvB/adXcBlRk7juE+CQafSONvgT7dRnAR9b9x9YVou3L8Nzg6BqdKbI51H0L5lbOCUgmQj7YvDwubrDBfjhcJgVV2ZvWYbrrM0dkT+ihsbL1iO6cHdZi2k9FHWnDLVj8JA4jZu9rirHgM7jn8WTV9xV6iIoxNtz+O5DnlzAPnZMqJitjuzOTIMlNityzbwVrlGY+/2BmlIz3ZYthfxdiEl9l+geHf7W9i4rz9681E8qJ/iuoExro+Gx/d56zAc+5edTA+OYfHdzMMa+aKUnvx3ON8lH6SgA==:
+    
+    {"data":{"accountId":"CL-0001-CTA-OFTEST-12345678","currency":"CLP"},"links":{"self":"/accounts/v1/accounts/CL-0001-CTA-OFTEST-12345678"},"meta":{}}
+
+Signature base:
+
+    "@status": 200
+    "content-digest": sha-256=:FhEazbzdHKL8/T4OAU5yXzKmNItm7WRE/uDBBOvh6b0=:
+    "@method";req: GET
+    "@target-uri";req: https://api.banco-ejemplo.cl/accounts/v1/accounts/CL-0001-CTA-OFTEST-12345678/transactions?page=1&fromBookingDate=2026-10-01&toBookingDate=2026-10-23
+    "signature";req;key="sig1": :L+8Bc3R+uVNtmqkWGUWS6/bnHdtv8JrKkQ/R/s7OT0RpIFqCfqhSZnlk4maRFUU/CDqoERgDYaVA8B+aUzEYA+1mwMkCLpeFQ9/mo8PDdQ7DAtsOvE6SKsazUmJuhvVvJu0IFZfm6aCklaGWSjhhbLP9ZRl+mJsvByFZCE2Lw1YBAj5syXxDhtHWe/dZt0N4i3rTgwTyB5JQg2Iab+1NsAQaDlLwQO0qXrX+JDJoPL5MIjIKe40VVth6CzO5n4cmJhGQYWCAnLZXmTZzh3jGIfiuJu6hgCcK1epSeOS0VqaDJbUEwCqpN08W/BIauU1A2ky9DTQCvAUSlQjcOrO/kA==:
+    "@signature-params": ("@status" "content-digest" "@method";req "@target-uri";req "signature";req;key="sig1");created=1792775926;keyid="oidf-test-key-1";tag="fapi-2-response"
+
+10.2.4.  Vector 4: 201 response to the request of vector 2
+
+HTTP message:
+
+    HTTP/1.1 201 Created
+    Content-Type: application/json
+    x-fapi-interaction-id: 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+    Content-Digest: sha-256=:BfjlpPbEYJb0W4+aSgpYaWa5MF+Zluw9CeQQQc3e6i8=:
+    Signature-Input: res=("@status" "content-digest" "@method";req "@target-uri";req "content-digest";req "signature";req;key="sig1");created=1792775926;keyid="oidf-test-key-1";tag="fapi-2-response"
+    Signature: res=:lqNWXGvVNzgHN7b++QifUm9BHNUAgxfH27Eq9DyhUMtdW70vvKQnMaipV3dsaxtUwZXmEFzvSzsKIZcRyCLKTByEe9Tj1p9Pd/McJTLGgSTl5L8IEwuBnRCmUstC3CWMFVwea5jEAwJ+24PkOS1GIAR19SNjYdtqECzlEgZto/ANsZTwLxV85TikR8CUYpxDGG2j0nAU4cid7fQsFJQ3xYGXn2rYkgPsWS4YH0OJpYdPi3NyF/5TQzm2InGyRqzEeYcmjh8ZsxSL5nqPrWrWs3MAqZBSrTBq6D3l+/Y7RkKxEXPexWb4radUc8RjHM63TODimUUs/FzPiTUXB0OHdA==:
+    
+    {"data":{"paymentId":"PAY-0001","status":"PENDING"},"meta":{}}
+
+Signature base:
+
+    "@status": 201
+    "content-digest": sha-256=:BfjlpPbEYJb0W4+aSgpYaWa5MF+Zluw9CeQQQc3e6i8=:
+    "@method";req: POST
+    "@target-uri";req: https://api.banco-ejemplo.cl/single-payments/v1/pn/single-payments
+    "content-digest";req: sha-256=:0lAUAB5ZXtHHsKy19J8VqGySN2Nvo5uwWujHm0zcsac=:
+    "signature";req;key="sig1": :XeVZ4ZWIZWS3YZiaj4JbH9HTwiiX33jh32QP9H/P6PrhyObN01d9WKMDZwM+cgQ1KyiXSBFlQ0GO7z+dBcKfDvnJ784cOdsIrZ1SBCJBXGrR7vIwo/PY0oS6s1PQ8hBGYuTTEPew7yJFwUQUnbVYVpFQMkqwuTsCTIFTZuBuU6iAZ2KiwpqTP9uEZlYlVf1hIUb5BP5UqFmoUwXc2j4qmagRLYX3ZP4jk6hxgNSQuwY7T2QZZssmSrL4B+o6NxE5xyTGz3iz0HXsFqkY2WfFI9SbbfLpRv8IokeVDh+RHOHxDZfJQuQufBLWIn7otcToBeP8+HFUqisRSGL+Y9pSeA==:
+    "@signature-params": ("@status" "content-digest" "@method";req "@target-uri";req "content-digest";req "signature";req;key="sig1");created=1792775926;keyid="oidf-test-key-1";tag="fapi-2-response"
