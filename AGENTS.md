@@ -434,7 +434,7 @@ jobs they mirror:
 
 | Hook | CI job |
 |---|---|
-| `fix-whitespace` | `check-trailing-whitespace` |
+| `fix-whitespace` | the whitespace step of `fast-checks` |
 | `mvn-check` | the Checkstyle/PMD half of `test` |
 | `prettier` | the `format:check` step of `frontend_lint` |
 | `frontend-checks` | `frontend_lint` (`npm run test:ci`) |
@@ -443,6 +443,8 @@ Only mirror checks that are fast and need no infrastructure. Jobs requiring
 MongoDB, nginx, a running server, `../conformance-suite-private`, a browser image
 or network access (`frontend_e2e_test`, the integration and security test jobs,
 `chromatic`), and the full `mvn` build and unit-test run, stay CI-only.
+The Python test and spec library steps of `fast-checks` are CI-only too; run them
+with `scripts/run-python-tests.sh` and `python3 scripts/spec_library.py check`.
 
 ## Deliberate non-features
 
