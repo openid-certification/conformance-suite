@@ -167,7 +167,7 @@ class SeedTest(unittest.TestCase):
             pathlib.Path(path).write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
             before = pathlib.Path(path).read_bytes()
             out = io.StringIO()
-            sl.cmd_seed(links=links, exists=lambda url: False, out=out, manifest_path=path)
+            self.status = sl.cmd_seed(links=links, exists=lambda url: False, out=out, manifest_path=path)
             after = pathlib.Path(path).read_bytes()
             return out.getvalue(), json.loads(after), before == after
 
@@ -183,11 +183,11 @@ class SeedTest(unittest.TestCase):
         links = {"RFC6749-": "https://tools.ietf.org/html/rfc6749#section-",
                  "RFC6749A-": "https://tools.ietf.org/html/rfc6749#appendix-",
                  "PAR-": "https://www.rfc-editor.org/rfc/rfc9126.html#section-",
-                 "NOSRC-": "https://openid.net/specs/no-source-1_0.html#section-",
                  "ISO18013-5-": "https://www.iso.org/standard/69084.html#",
                  "CDR-": "https://consumerdatastandardsaustralia.github.io/standards/#"}
         output, manifest, unchanged = self.seeded(links, self.EXISTING)
         self.assertFalse(unchanged)
+        self.assertEqual(0, self.status)
         # new document
         self.assertEqual(["PAR-"], manifest["documents"]["rfc9126"]["prefixes"])
         self.assertEqual("ietf/rfc9126.txt", manifest["documents"]["rfc9126"]["versions"][0]["file"])
@@ -197,11 +197,30 @@ class SeedTest(unittest.TestCase):
         self.assertEqual(self.EXISTING["documents"]["rfc6749"]["versions"], manifest["documents"]["rfc6749"]["versions"])
         # new exclusions; the existing hand-written reason is kept
         self.assertEqual({"private": "library/iso/18013-5/"}, manifest["excluded"]["ISO18013-5-"])
-        self.assertIn("no .txt/.zip/.xml/.md sibling", manifest["excluded"]["NOSRC-"])
         self.assertEqual("hand-written reason", manifest["excluded"]["CDR-"])
-        for token in ("rfc9126", "PAR-", "RFC6749A-", "ISO18013-5-", "NOSRC-", "sync --only"):
+        for token in ("rfc9126", "PAR-", "RFC6749A-", "ISO18013-5-", "sync --only"):
             self.assertIn(token, output)
         self.assertNotIn("CDR-", output)
+
+    def test_seed_does_not_exclude_a_prefix_it_has_no_source_for(self):
+        links = {"PAR-": "https://www.rfc-editor.org/rfc/rfc9126.html#section-",
+                 "NOSRC-": "https://openid.net/specs/no-source-1_0.html#section-",
+                 "CMF-": "https://example.atlassian.net/wiki/spaces/X/pages/1/Profile#",
+                 "ISSUE-": "https://github.com/openid/OpenID4VCI/issues/"}
+        output, manifest, unchanged = self.seeded(links, self.EXISTING)
+        self.assertEqual(1, self.status)
+        self.assertEqual(["PAR-"], manifest["documents"]["rfc9126"]["prefixes"])
+        self.assertEqual({"CDR-": "hand-written reason"}, manifest["excluded"])
+        for token in ("not added", "NOSRC-", "CMF-", "ISSUE-", '{"private": "<dir>"}', "library/README.md"):
+            self.assertIn(token, output)
+
+    def test_seed_with_only_unsourced_prefixes_leaves_the_file_untouched(self):
+        links = {"CMF-": "https://example.atlassian.net/wiki/spaces/X/pages/1/Profile#"}
+        output, _manifest, unchanged = self.seeded(links, self.EXISTING)
+        self.assertTrue(unchanged)
+        self.assertEqual(1, self.status)
+        self.assertIn("CMF-", output)
+        self.assertNotIn("nothing to add", output)
 
     def test_seed_with_nothing_missing_leaves_the_file_untouched(self):
         links = {"RFC6749-": "https://tools.ietf.org/html/rfc6749#section-",

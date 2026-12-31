@@ -16,6 +16,8 @@ import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -231,6 +233,60 @@ public class LogEntryHelper_UnitTest {
 		assertThat(problems)
 			.as("library/specs/manifest.json must list every LogEntryHelper.specLinks prefix; "
 				+ "run scripts/spec_library.py seed, then sync --only <doc-id>; see 'Adding a specification' in library/README.md")
+			.isEmpty();
+	}
+
+	/**
+	 * The prefixes excluded from the manifest with a reason string instead of a library copy.
+	 * Most have no copy anywhere; KSA-OF-1's PDF is under library/profiles/, and the sections cited
+	 * as BCP195- are RFC 9325's, held under its own prefix. This list is closed: it only shrinks,
+	 * as each text is imported.
+	 */
+	private static final Set<String> PREFIXES_WITHOUT_A_LIBRARY_COPY = Set.of(
+		"BCP195-",
+		"BrazilCIBA-", "BrazilOB-", "BrazilOB22-", "BrazilOBDCR-", "BrazilOPIN-",
+		"CBUAE",
+		"CDR-",
+		"CID-CIBA-", "CID-IDA-", "CID-PURPOSE-", "CID-SP-",
+		"FAPI-ISSUES-",
+		"FAPI2-IMP-",
+		"KSA", "KSA-OF-1",
+		"OB-", "OBRW-", "OBSP-",
+		"OID4VP-ID3-",
+		"OpenID4VCI-",
+		"PIDRULEBOOK-");
+
+	@Test
+	public void everySpecLinkHasItsTextInTheSpecLibrary() throws Exception {
+		Set<String> withoutCopy = new TreeSet<>();
+		List<String> problems = new ArrayList<>();
+		for (Map.Entry<String, JsonElement> excluded : specLibraryManifest().getAsJsonObject("excluded").entrySet()) {
+			JsonElement value = excluded.getValue();
+			if (!value.isJsonObject()) {
+				withoutCopy.add(excluded.getKey());
+			} else {
+				String dir = OIDFJSON.getStringOrNull(value.getAsJsonObject().get("private"));
+				if (dir == null || dir.isBlank()) {
+					problems.add(excluded.getKey() + ": excluded entry must be {\"private\": \"<directory in conformance-suite-private>\"}");
+				}
+			}
+		}
+		for (String prefix : withoutCopy) {
+			if (!PREFIXES_WITHOUT_A_LIBRARY_COPY.contains(prefix)) {
+				problems.add(prefix + ": excluded with a reason, so its text is in neither library");
+			}
+		}
+		for (String prefix : new TreeSet<>(PREFIXES_WITHOUT_A_LIBRARY_COPY)) {
+			if (!withoutCopy.contains(prefix)) {
+				problems.add(prefix + ": no longer excluded with a reason; remove it from PREFIXES_WITHOUT_A_LIBRARY_COPY");
+			}
+		}
+
+		assertThat(problems)
+			.as("Every LogEntryHelper.specLinks prefix needs a copy of the text it cites in the spec library. Import it: "
+				+ "under library/specs/ as a manifest document, or in conformance-suite-private/library/ with an "
+				+ "excluded entry {\"private\": \"<dir>\"}. The prefixes with no copy are a closed list that only shrinks; "
+				+ "see 'Every cited text is held in the library' in library/README.md")
 			.isEmpty();
 	}
 

@@ -26,8 +26,30 @@ All texts are numbered plain text: find a section with `grep -n '^8\.3\.  ' <fil
   clause or from the published HTML, not from these References. The manifest records the
   source URL, its sha256, the XML `docName` and the xml2rfc version.
 
-First import covers IETF and OIDF only. Third-party ecosystem profiles are listed under
-`excluded` until redistribution rights are confirmed.
+## Every cited text is held in the library
+
+Adding a prefix to `LogEntryHelper.specLinks` means adding a copy of the text it cites to the
+library, in the same merge request (or, for a private text, in a `conformance-suite-private`
+merge request merged first):
+
+- publicly, under `specs/`, as a `documents` entry in the manifest; or
+- in the private repository, under `../conformance-suite-private/library/`, with an
+  `excluded` entry `{"private": "<dir>"}` naming its directory. Use this when public
+  redistribution of the text is not permitted (ISO texts, for example).
+
+This applies to anything a requirement tag links to, including an ecosystem profile on a wiki
+and an issue in an issue tracker: published pages are edited in place, moved and withdrawn,
+and the copy is the record of what the suite was written against.
+
+A text that is not in English is held in its original language, which stays authoritative,
+with an English working translation beside it that keeps the same section numbers. The
+translation says at its top that it is unofficial, and the directory's README records how it
+was made and checked.
+
+The `excluded` entries that carry a reason string instead of `{"private": ...}` are the
+prefixes that predate this rule and have no copy. They are a closed list, repeated in
+`LogEntryHelper_UnitTest`, which fails if a reason-string entry is added. The list only
+shrinks: importing one of those texts removes its prefix from both places.
 
 ## Manifest fields
 
@@ -52,14 +74,21 @@ First import covers IETF and OIDF only. Third-party ecosystem profiles are liste
     heading mismatch. Refresh to the commit the page currently shows instead.
   - `path` (required for `github-md` only): the markdown file's path inside the tarball's
     top-level directory.
-- `excluded.<prefix>`: either a reason string, or `{"private": "<dir>"}` for ISO documents kept
-  outside the public repository.
+- `excluded.<prefix>`: `{"private": "<dir>"}` for a text held in the `conformance-suite-private`
+  repository, where `<dir>` is its directory relative to that repository's root; or, only for
+  the closed list of prefixes that have no copy, a reason string.
 
-## ISO documents
+## Privately held documents
 
-ISO/IEC texts cannot be redistributed publicly. People with access to the
-`conformance-suite-private` repository will find them in `../conformance-suite-private/library/iso/`
-(the manifest's `{"private": ...}` entries give the directory).
+People with access to the `conformance-suite-private` repository will find these under
+`../conformance-suite-private/library/` (the manifest's `{"private": ...}` entries give each
+directory; `library/README.md` there describes the layout):
+
+- `iso/`: ISO/IEC texts, which cannot be redistributed publicly.
+
+Nothing in this repository reads the private directory, so `LogEntryHelper_UnitTest` and
+`check` confirm that a private entry names a directory, not that the directory exists or is
+current.
 
 ## profiles/
 
@@ -95,8 +124,11 @@ and xml2rfc fetches its bibliography from xml2rfc.ietf.org.
 2. Run `python3 scripts/spec_library.py seed`. It adds a manifest entry for every prefix the
    manifest lacks and prints what it added; entries already there are not touched. Look at the
    new entry: `seed` guesses the source from the URL (the first `.txt`/`.zip`/`.xml`/`.md` sibling
-   openid.net serves, or a generic `excluded` reason), and the guess can be wrong. BCP 195, for
-   example, has no single text and is excluded by hand.
+   openid.net serves), and the guess can be wrong. Where it finds no source it can import (a
+   third-party page, an issue tracker, an openid.net document with no source sibling) it adds
+   nothing for that prefix, says so and exits with status 1: add a `documents` entry by hand,
+   or place the text in the private repository and add a `{"private": "<dir>"}` entry (see
+   "Every cited text is held in the library").
 3. Run `python3 scripts/spec_library.py sync --only <doc-id>` (`seed` prints the command). It
    fetches or renders the text into `specs/` and writes `sha256` and `fetched` into the entry.
 4. Commit `LogEntryHelper`, the manifest and the new text together. `LogEntryHelper_UnitTest`

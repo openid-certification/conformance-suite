@@ -315,7 +315,8 @@ def write_manifest(path, manifest):
 
 def cmd_seed(links=None, exists=http_exists, out=None, manifest_path=MANIFEST, print_only=False):
     """Add a manifest entry for every LogEntryHelper prefix the manifest lacks. Entries already
-    there are never changed, and prefixes only the manifest knows are left for `check` to report."""
+    there are never changed, and prefixes only the manifest knows are left for `check` to report.
+    A prefix with no source seed can import gets no entry: it is reported and the exit status is 1."""
     if links is None:
         links = load_links()
     if out is None:
@@ -342,13 +343,25 @@ def cmd_seed(links=None, exists=http_exists, out=None, manifest_path=MANIFEST, p
         else:
             existing["prefixes"].extend(prefixes)
             added.append(f"document {doc_id}: prefix {', '.join(prefixes)} added")
+    no_source = []
     for prefix, reason in skeleton["excluded"].items():
-        if prefix not in known:
+        if prefix in known:
+            continue
+        if isinstance(reason, dict):
             manifest["excluded"][prefix] = reason
-            added.append(f"excluded {prefix}: {json.dumps(reason) if isinstance(reason, dict) else reason}")
+            added.append(f"excluded {prefix}: {json.dumps(reason)}")
+        else:
+            no_source.append(f"{prefix} ({link_url(links[prefix])}): {reason}")
+    if no_source:
+        print("not added: seed cannot find a text to import for\n  " + "\n  ".join(no_source), file=out)
+        print("Import the text: every prefix has a copy in the spec library (see 'Every cited text is held in the\n"
+              "library' in library/README.md). Either add a `documents` entry by hand for a source `sync` can fetch, or place the\n"
+              "text in conformance-suite-private/library/ and add `\"<prefix>\": {\"private\": \"<dir>\"}` under\n"
+              "`excluded`.", file=out)
     if not added:
-        print("nothing to add: every LogEntryHelper.specLinks prefix is in the manifest", file=out)
-        return 0
+        if not no_source:
+            print("nothing to add: every LogEntryHelper.specLinks prefix is in the manifest", file=out)
+        return 1 if no_source else 0
     write_manifest(manifest_path, manifest)
     print("\n".join(added), file=out)
     print(f"\nwritten to {manifest_path}; review the entries, then fetch the text with", file=out)
@@ -356,7 +369,7 @@ def cmd_seed(links=None, exists=http_exists, out=None, manifest_path=MANIFEST, p
         print(f"  python3 scripts/spec_library.py sync --only {doc_id}", file=out)
     if not new_docs:
         print("  (no new document: nothing to sync)", file=out)
-    return 0
+    return 1 if no_source else 0
 
 
 def cmd_sync(only=None, refresh=None, refresh_linked=None, manifest_path=MANIFEST, specs_dir=SPECS_DIR,
