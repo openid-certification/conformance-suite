@@ -258,13 +258,17 @@ compare_ssf:
   script:
     - run_compare ssf_test
 
-check-trailing-whitespace:
+# Checks that take seconds and need no server: whitespace, the Python unit tests and the spec library.
+fast-checks:
   interruptible: true
   stage: build
   image: python:3.13-alpine3.20
   script:
     - apk add -U git
     - ./scripts/checkwhitespace.py
+    - pip install --quiet -r scripts/requirements.txt
+    - ./scripts/run-python-tests.sh
+    - python3 scripts/spec_library.py check
   only:
     - branches
 
