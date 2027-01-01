@@ -571,6 +571,8 @@ security_test:
   needs: ["build"]
   variables:
     DEVMODE: "false"
+    # run budgets on, with a limit no user reaches; the budget user below gets a limit of 1 from an override
+    RUN_BUDGET_PER_HOUR: "1000000"
   script:
     - apk add docker-compose
     - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml pull mongodb oidcc-provider
@@ -586,7 +588,10 @@ security_test:
     # an API token that expired at the epoch, for the expiry check (the 24-hour TTL cannot be shortened over HTTP)
     - export SECURITY_EXPIRED_TOKEN=$(cat /dev/urandom | tr -dc 'a-zA-Z0-9' | head -c 64)
     - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml exec -T mongodb mongosh mongodb://localhost/test_suite --quiet --eval "db.API_TOKEN.updateOne({_id:'ci_security_expired_token'}, {\$set:{_id:'ci_security_expired_token', owner:{sub:'ci',iss:'https://nginx:8443'}, info:{}, token:'$SECURITY_EXPIRED_TOKEN', expires:NumberLong(1)}}, {upsert:true})"
-    - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml run --entrypoint "../conformance-suite/.gitlab-ci/run-tests.sh" -e CONFORMANCE_SERVER=https://nginx:8443/ -e CONFORMANCE_SERVER_HTTP=http://server:8080/ -e CONFORMANCE_TOKEN=$SECURITY_TOKEN -e CONFORMANCE_TOKEN_2=$SECURITY_TOKEN_2 -e CONFORMANCE_EXPIRED_TOKEN=$SECURITY_EXPIRED_TOKEN test --security-tests
+    # a user allowed one test module an hour, for the run budget checks
+    - export SECURITY_BUDGET_TOKEN=$(cat /dev/urandom | tr -dc 'a-zA-Z0-9' | head -c 64)
+    - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml exec -T mongodb mongosh mongodb://localhost/test_suite --quiet --eval "db.API_TOKEN.updateOne({_id:'ci_security_budget_token'}, {\$set:{_id:'ci_security_budget_token', owner:{sub:'ci-budget',iss:'https://nginx:8443'}, info:{}, token:'$SECURITY_BUDGET_TOKEN', expires:null}}, {upsert:true}); db.RUN_BUDGET_OVERRIDE.updateOne({_id:'ci_security_budget'}, {\$set:{owner:{sub:'ci-budget',iss:'https://nginx:8443'}, perHour:1, expires:'2999-01-01T00:00:00Z'}}, {upsert:true})"
+    - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml run --entrypoint "../conformance-suite/.gitlab-ci/run-tests.sh" -e CONFORMANCE_SERVER=https://nginx:8443/ -e CONFORMANCE_SERVER_HTTP=http://server:8080/ -e CONFORMANCE_TOKEN=$SECURITY_TOKEN -e CONFORMANCE_TOKEN_2=$SECURITY_TOKEN_2 -e CONFORMANCE_EXPIRED_TOKEN=$SECURITY_EXPIRED_TOKEN -e CONFORMANCE_BUDGET_TOKEN=$SECURITY_BUDGET_TOKEN test --security-tests
   after_script:
     - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml logs --tail="all" server > $CI_PROJECT_DIR/server-log.txt
     - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml down
