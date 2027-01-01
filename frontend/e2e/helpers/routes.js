@@ -90,6 +90,22 @@ export async function setupCommonRoutes(page, options = {}) {
     }),
   );
 
+  // tokens.html asks how much of the run limits the user has used. No limits by
+  // default, which renders nothing; a spec about the notice overrides this route
+  // after calling setupCommonRoutes.
+  await page.route("**/api/runner/budget", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        windows: [],
+        retryAfterSeconds: null,
+        imageTag: "release-v5.3.7",
+        selfHostingUrl: "",
+      }),
+    }),
+  );
+
   await page.route("**/api/server", (route) =>
     route.fulfill({
       status: 200,

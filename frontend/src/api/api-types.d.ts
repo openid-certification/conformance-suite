@@ -489,6 +489,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/runner/budget": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get how much of each limit on creating test modules the current user has used */
+    get: operations["getRunBudget"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/runner/browser/{id}": {
     parameters: {
       query?: never;
@@ -1461,6 +1478,38 @@ export interface components {
       isAdmin?: boolean;
       /** @description True for a guest logged in via a private share link */
       isGuest?: boolean;
+    };
+    /** @description How much of each limit on creating test modules the current user has used */
+    RunBudgetResponse: {
+      /** @description One entry per limit that applies to the user; empty when the server has no limit for them */
+      windows?: components["schemas"]["RunBudgetWindow"][];
+      /**
+       * Format: int64
+       * @description How many seconds until the user may create a test module again; null while the user is under every limit
+       */
+      retryAfterSeconds?: number;
+      /** @description Tag of the published docker image of the release this server is based on */
+      imageTag?: string;
+      /** @description Where running your own copy of the conformance suite is documented */
+      selfHostingUrl?: string;
+    };
+    /** @description A limit on the test modules created within a rolling window */
+    RunBudgetWindow: {
+      /**
+       * Format: int64
+       * @description Length of the window in hours
+       */
+      hours?: number;
+      /**
+       * Format: int64
+       * @description How many test modules the user may create within the window
+       */
+      limit?: number;
+      /**
+       * Format: int64
+       * @description How many the user has created within the window
+       */
+      used?: number;
     };
   };
   responses: never;
@@ -2837,6 +2886,33 @@ export interface operations {
         };
         content: {
           "application/json": string[];
+        };
+      };
+      /** @description Missing or invalid bearer token / login session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getRunBudget: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Retrieved successfully */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RunBudgetResponse"];
         };
       };
       /** @description Missing or invalid bearer token / login session */

@@ -29,3 +29,17 @@ export const MOCK_TOKENS = [
     expires: null,
   },
 ];
+
+/**
+ * GET /api/runner/budget on a server that limits how many test modules a user
+ * can create. A server without limits returns an empty `windows` array.
+ */
+export const MOCK_RUN_BUDGET = {
+  windows: [
+    { hours: 1, limit: 1000, used: 12 },
+    { hours: 168, limit: 5000, used: 1312 },
+  ],
+  retryAfterSeconds: null,
+  imageTag: "release-v5.3.7",
+  selfHostingUrl: "https://gitlab.com/openid/conformance-suite/-/wikis/Developers/Build-&-Run",
+};

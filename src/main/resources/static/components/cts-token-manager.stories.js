@@ -1,7 +1,7 @@
 import { html } from "lit";
 import { expect, within, waitFor, userEvent, spyOn } from "storybook/test";
 import { http, HttpResponse } from "msw";
-import { MOCK_TOKENS, MOCK_CREATED_TOKEN } from "@fixtures/mock-tokens.js";
+import { MOCK_TOKENS, MOCK_CREATED_TOKEN, MOCK_RUN_BUDGET } from "@fixtures/mock-tokens.js";
 import "./cts-token-manager.js";
 
 export default {
@@ -422,6 +422,32 @@ export const CancelDelete = {
     await step("no legacy Bootstrap classes remain in the rendered DOM", async () => {
       assertNoLegacyBootstrapClasses(canvasElement);
     });
+  },
+};
+
+export const WithRunLimits = {
+  parameters: {
+    msw: {
+      handlers: [
+        http.get("/api/token", () => HttpResponse.json(MOCK_TOKENS)),
+        http.get("/api/runner/budget", () => HttpResponse.json(MOCK_RUN_BUDGET)),
+      ],
+    },
+  },
+  render: () => html`<cts-token-manager></cts-token-manager>`,
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    await waitFor(() => {
+      expect(
+        canvas.getByText(/12 of 1,000 in the last hour and 1,312 of 5,000 in the last 7 days/),
+      ).toBeInTheDocument();
+    });
+    expect(canvas.getByText(/For CI and other automated runs/)).toBeInTheDocument();
+    expect(
+      canvas.getByRole("link", {
+        name: "how to build and run the suite",
+      }),
+    ).toHaveAttribute("href", MOCK_RUN_BUDGET.selfHostingUrl);
   },
 };
 

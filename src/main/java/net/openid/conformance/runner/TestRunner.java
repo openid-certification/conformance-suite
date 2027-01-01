@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import net.openid.conformance.SwaggerConfig;
 import net.openid.conformance.apidoc.BrowserStatusResponse;
 import net.openid.conformance.apidoc.ErrorResponse;
+import net.openid.conformance.apidoc.RunBudgetResponse;
 import net.openid.conformance.apidoc.TestCreatedResponse;
 import net.openid.conformance.apidoc.TestStatusResponse;
 import net.openid.conformance.apidoc.WaitStateReached;
@@ -66,9 +67,11 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
@@ -750,6 +753,27 @@ public class TestRunner implements DataUtils {
 		Set<String> testIds = support.getAllRunningTestIds();
 
 		return new ResponseEntity<>(testIds, HttpStatus.OK);
+	}
+
+	@Operation(operationId = "getRunBudget", summary = "Get how much of each limit on creating test modules the current user has used")
+	@ApiResponses({
+		@ApiResponse(responseCode = "200", description = "Retrieved successfully",
+			content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RunBudgetResponse.class)))
+	})
+	@GetMapping(value = "/runner/budget", produces = MediaType.APPLICATION_JSON_VALUE)
+	public ResponseEntity<RunBudgetResponse> getRunBudget() {
+		List<RunBudgetService.Usage> usage = runBudgetService.usage(authenticationFacade.getPrincipal(), authenticationFacade.isAdmin());
+		List<RunBudgetResponse.Window> windows = usage.stream()
+			.map(window -> new RunBudgetResponse.Window(window.window().toHours(), window.limit(), window.used()))
+			.toList();
+		// a user over both limits has to wait for the later of the two
+		Long retryAfterSeconds = usage.stream()
+			.map(RunBudgetService.Usage::retryAfter)
+			.filter(Objects::nonNull)
+			.max(Comparator.naturalOrder())
+			.map(Duration::toSeconds)
+			.orElse(null);
+		return ResponseEntity.ok(new RunBudgetResponse(windows, retryAfterSeconds, runBudgetService.imageTag(), runBudgetService.selfHostingUrl()));
 	}
 
 	@Operation(operationId = "getBrowserStatus", summary = "Get the front-channel external URL state for a given test")

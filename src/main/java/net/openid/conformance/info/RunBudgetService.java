@@ -23,7 +23,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Stream;
 
 /**
  * The per-owner budget of test module runs: how many an owner may create in the last hour
@@ -86,6 +85,17 @@ public class RunBudgetService {
 	public record Overrun(Duration window, long limit, long used, Duration retryAfter) {
 	}
 
+	/**
+	 * How many of the runs a limit allows an owner has created within its window.
+	 *
+	 * @param window     the rolling window of the limit
+	 * @param limit      the number of runs allowed in the window
+	 * @param used       the number of runs the owner has in the window
+	 * @param retryAfter how long until the owner is under the limit again; null while it is under it
+	 */
+	public record Usage(Duration window, long limit, long used, Duration retryAfter) {
+	}
+
 	/** The limits that apply to one owner; 0 is no limit. */
 	record Limits(long perHour, long perWeek) {
 	}
@@ -138,15 +148,15 @@ public class RunBudgetService {
 	 * @return the limit the run is over, or empty if the run may be created
 	 */
 	public Optional<Overrun> check(Map<String, String> owner, boolean admin) {
-		if (!enabled() || !indexReady || admin || owner == null) {
+		if (!applies(owner, admin)) {
 			return Optional.empty();
 		}
 		try {
 			Instant now = clock.instant();
-			Limits limits = limitsFor(owner, now);
 			// an owner over both limits has to wait for the later of the two
-			Optional<Overrun> overrun = Stream.of(overrun(owner, now, HOUR, limits.perHour()), overrun(owner, now, WEEK, limits.perWeek()))
-				.flatMap(Optional::stream)
+			Optional<Overrun> overrun = usageAt(owner, now).stream()
+				.filter(usage -> usage.retryAfter() != null)
+				.map(usage -> new Overrun(usage.window(), usage.limit(), usage.used(), usage.retryAfter()))
 				.max(Comparator.comparing(Overrun::retryAfter));
 			overrun.ifPresent(o -> logger.info("Run budget: refusing a run for owner sub={} iss={}: {} runs in the last {} hours, "
 				+ "limit {}, retry after {}s", owner.get("sub"), owner.get("iss"), o.used(), o.window().toHours(), o.limit(),
@@ -156,6 +166,42 @@ public class RunBudgetService {
 			logger.warn("Run budget: could not check the runs of owner {}; the run is allowed", owner, e);
 			return Optional.empty();
 		}
+	}
+
+	/**
+	 * @param owner the {@code sub} and {@code iss} of a user
+	 * @param admin whether that user is an admin; admins have no budget
+	 * @return for each limit that applies to the owner, how much of it is used and, once it
+	 *     is reached, how long the owner has to wait; empty when none applies or the database
+	 *     could not be read
+	 */
+	public List<Usage> usage(Map<String, String> owner, boolean admin) {
+		if (!applies(owner, admin)) {
+			return List.of();
+		}
+		try {
+			return usageAt(owner, clock.instant());
+		} catch (RuntimeException e) {
+			logger.warn("Run budget: could not count the runs of owner {}", owner, e);
+			return List.of();
+		}
+	}
+
+	private boolean applies(Map<String, String> owner, boolean admin) {
+		return enabled() && indexReady && !admin && owner != null;
+	}
+
+	/** @return the owner's runs within the window of each limit that applies to it, the hour first */
+	private List<Usage> usageAt(Map<String, String> owner, Instant now) {
+		Limits limits = limitsFor(owner, now);
+		List<Usage> usage = new ArrayList<>();
+		if (limits.perHour() > 0) {
+			usage.add(usageOf(owner, now, HOUR, limits.perHour()));
+		}
+		if (limits.perWeek() > 0) {
+			usage.add(usageOf(owner, now, WEEK, limits.perWeek()));
+		}
+		return usage;
 	}
 
 	private Limits limitsFor(Map<String, String> owner, Instant now) {
@@ -191,14 +237,11 @@ public class RunBudgetService {
 		return defaultLimit;
 	}
 
-	private Optional<Overrun> overrun(Map<String, String> owner, Instant now, Duration window, long limit) {
-		if (limit <= 0) {
-			return Optional.empty();
-		}
+	private Usage usageOf(Map<String, String> owner, Instant now, Duration window, long limit) {
 		Instant since = now.minus(window);
 		long used = history.countSince(owner, since);
 		if (used < limit) {
-			return Optional.empty();
+			return new Usage(window, limit, used, null);
 		}
 		// the owner is back under the limit once all but (limit - 1) of the runs have left the window
 		Duration retryAfter = history.startedOfRunSince(owner, since, used - limit)
@@ -206,7 +249,7 @@ public class RunBudgetService {
 			.map(wait -> wait.plusNanos(999_999_999).truncatedTo(ChronoUnit.SECONDS))
 			.filter(wait -> wait.compareTo(Duration.ofSeconds(1)) > 0)
 			.orElse(Duration.ofSeconds(1));
-		return Optional.of(new Overrun(window, limit, used, retryAfter));
+		return new Usage(window, limit, used, retryAfter);
 	}
 
 	/**
@@ -218,8 +261,23 @@ public class RunBudgetService {
 		return "You have created " + overrun.used() + " test modules in the last " + window + " and this server allows "
 			+ overrun.limit() + ". You can create more in " + describe(overrun.retryAfter()) + ". "
 			+ "This server is for interactive testing and for certification; to run the conformance suite from an "
-			+ "automated build, please run your own copy from the published docker images (image tag release-v" + version
+			+ "automated build, please run your own copy from the published docker images (image tag " + imageTag()
 			+ " is the release this server is based on): " + SELF_HOSTING_URL;
+	}
+
+	/**
+	 * @return the tag of the published docker image of the release this server's version names; a
+	 *     server built from a later commit than that release differs from the image
+	 */
+	public String imageTag() {
+		return "release-v" + version;
+	}
+
+	/**
+	 * @return where running your own copy of the conformance suite is documented
+	 */
+	public String selfHostingUrl() {
+		return SELF_HOSTING_URL;
 	}
 
 	private static String describe(Duration wait) {

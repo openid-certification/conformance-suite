@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { setupCommonRoutes, setupFailFast, expectNoUnmockedCalls } from "./helpers/routes.js";
-import { MOCK_TOKEN_USER, MOCK_TOKENS } from "./fixtures/tokens-data.js";
+import { MOCK_TOKEN_USER, MOCK_TOKENS, MOCK_RUN_BUDGET } from "./fixtures/tokens-data.js";
 
 /**
  * Register a stateful GET /api/token handler so create/delete flows can
@@ -219,6 +219,86 @@ test.describe("tokens.html — API Tokens", () => {
     await expect(page.locator("#tokensListing tbody tr", { hasText: "token-xyz-002" })).toHaveCount(
       1,
     );
+  });
+
+  test("a server with run limits shows the usage and the self-hosting notice", async ({ page }) => {
+    await setupFailFast(page);
+    await setupTokenListRoute(page, MOCK_TOKENS);
+    await setupCommonRoutes(page, { user: MOCK_TOKEN_USER });
+    await page.route("**/api/runner/budget", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(MOCK_RUN_BUDGET),
+      }),
+    );
+
+    await page.goto("/tokens.html");
+
+    const notice = page.locator("cts-token-manager .cts-token-manager-budget");
+    await expect(notice.locator(".budget-usage")).toHaveText(
+      /You have created 12 of 1,000 in the last hour and 1,312 of 5,000 in the last 7 days\./,
+    );
+    await expect(notice.locator(".budget-self-host")).toContainText(
+      "For CI and other automated runs",
+    );
+    await expect(notice.locator(".budget-self-host")).toContainText("release-v5.3.7");
+    await expect(notice.locator(".budget-self-host")).toContainText(
+      "The exception is the final passing run that you submit for certification.",
+    );
+    await expect(notice.locator("a")).toHaveAttribute("href", MOCK_RUN_BUDGET.selfHostingUrl);
+    // the notice sits above the buttons, which stay usable
+    await expect(page.locator('cts-button[label="New temporary token"]')).toBeVisible();
+  });
+
+  test("a user at a run limit is told how long to wait", async ({ page }) => {
+    await setupFailFast(page);
+    await setupTokenListRoute(page, MOCK_TOKENS);
+    await setupCommonRoutes(page, { user: MOCK_TOKEN_USER });
+    await page.route("**/api/runner/budget", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ...MOCK_RUN_BUDGET,
+          windows: [
+            { hours: 1, limit: 1000, used: 1000 },
+            { hours: 168, limit: 5000, used: 1312 },
+          ],
+          retryAfterSeconds: 2796,
+        }),
+      }),
+    );
+
+    await page.goto("/tokens.html");
+
+    await expect(page.locator(".cts-token-manager-budget .budget-usage")).toHaveText(
+      /You have created 1,000 of 1,000 in the last hour and 1,312 of 5,000 in the last 7 days\. You can create more in 47 minutes\./,
+    );
+  });
+
+  test("a server without run limits shows no notice", async ({ page }) => {
+    await setupFailFast(page);
+    await setupTokenListRoute(page, MOCK_TOKENS);
+    await setupCommonRoutes(page, { user: MOCK_TOKEN_USER });
+
+    await page.goto("/tokens.html");
+
+    await expect(page.locator("#tokensListing tbody tr")).toHaveCount(MOCK_TOKENS.length);
+    await expect(page.locator(".cts-token-manager-budget")).toHaveCount(0);
+  });
+
+  test("a failing run budget request leaves the tokens page usable", async ({ page }) => {
+    await setupFailFast(page);
+    await setupTokenListRoute(page, MOCK_TOKENS);
+    await setupCommonRoutes(page, { user: MOCK_TOKEN_USER });
+    await page.route("**/api/runner/budget", (route) => route.fulfill({ status: 500, body: "" }));
+
+    await page.goto("/tokens.html");
+
+    await expect(page.locator("#tokensListing tbody tr")).toHaveCount(MOCK_TOKENS.length);
+    await expect(page.locator(".cts-token-manager-budget")).toHaveCount(0);
+    await expect(page.locator('cts-button[label="New temporary token"]')).toBeVisible();
   });
 
   test("admin user sees the read-only admin message instead of the table", async ({ page }) => {

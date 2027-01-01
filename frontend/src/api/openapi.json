@@ -1198,6 +1198,22 @@
         }
       }
     },
+    "/api/runner/budget": {
+      "get": {
+        "tags": ["Test Runner"],
+        "summary": "Get how much of each limit on creating test modules the current user has used",
+        "operationId": "getRunBudget",
+        "responses": {
+          "200": {
+            "description": "Retrieved successfully",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RunBudgetResponse" } }
+            }
+          },
+          "401": { "description": "Missing or invalid bearer token / login session" }
+        }
+      }
+    },
     "/api/runner/browser/{id}": {
       "get": {
         "tags": ["Test Runner"],
@@ -2692,6 +2708,51 @@
           "isGuest": {
             "type": "boolean",
             "description": "True for a guest logged in via a private share link"
+          }
+        }
+      },
+      "RunBudgetResponse": {
+        "type": "object",
+        "description": "How much of each limit on creating test modules the current user has used",
+        "properties": {
+          "windows": {
+            "type": "array",
+            "description": "One entry per limit that applies to the user; empty when the server has no limit for them",
+            "items": { "$ref": "#/components/schemas/RunBudgetWindow" }
+          },
+          "retryAfterSeconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many seconds until the user may create a test module again; null while the user is under every limit"
+          },
+          "imageTag": {
+            "type": "string",
+            "description": "Tag of the published docker image of the release this server is based on"
+          },
+          "selfHostingUrl": {
+            "type": "string",
+            "description": "Where running your own copy of the conformance suite is documented"
+          }
+        }
+      },
+      "RunBudgetWindow": {
+        "type": "object",
+        "description": "A limit on the test modules created within a rolling window",
+        "properties": {
+          "hours": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Length of the window in hours"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many test modules the user may create within the window"
+          },
+          "used": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many the user has created within the window"
           }
         }
       }

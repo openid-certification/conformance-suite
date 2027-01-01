@@ -2,6 +2,7 @@ package net.openid.conformance.info;
 
 import com.google.common.collect.ImmutableMap;
 import net.openid.conformance.info.RunBudgetService.Overrun;
+import net.openid.conformance.info.RunBudgetService.Usage;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 
@@ -243,6 +244,41 @@ class RunBudgetService_UnitTest {
 		assertThat(service.describe(new Overrun(Duration.ofDays(7), 5000, 5000, Duration.ofMinutes(121)))).contains("more in 3 hours. ");
 		assertThat(service.describe(new Overrun(Duration.ofDays(7), 5000, 5000, Duration.ofHours(3)))).contains("more in 3 hours. ");
 		assertThat(service.describe(new Overrun(Duration.ofDays(7), 5000, 5000, Duration.ofHours(3).plusSeconds(1)))).contains("more in 4 hours. ");
+	}
+
+	@Test
+	void usageCountsEachWindowThatHasALimit() {
+		FakeHistory history = new FakeHistory(12, 312);
+
+		assertThat(service(500, 5000, history).usage(OWNER, false)).containsExactly(
+			new Usage(Duration.ofHours(1), 500, 12, null), new Usage(Duration.ofDays(7), 5000, 312, null));
+		assertThat(service(0, 5000, history).usage(OWNER, false)).containsExactly(new Usage(Duration.ofDays(7), 5000, 312, null));
+
+		history.overrides.add(new Document("perHour", 0).append("perWeek", 0).append("expires", "2027-01-01T00:00:00Z"));
+		assertThat(service(500, 5000, history).usage(OWNER, false)).isEmpty();
+	}
+
+	@Test
+	void usageSaysHowLongToWaitOnceALimitIsReached() {
+		FakeHistory history = new FakeHistory(500, 600);
+		history.startedOfRun = NOW.minus(Duration.ofMinutes(13));
+
+		assertThat(service(500, 5000, history).usage(OWNER, false)).containsExactly(
+			new Usage(Duration.ofHours(1), 500, 500, Duration.ofMinutes(47)), new Usage(Duration.ofDays(7), 5000, 600, null));
+	}
+
+	@Test
+	void usageIsEmptyWhenNoBudgetApplies() {
+		FakeHistory history = new FakeHistory(12, 312);
+
+		assertThat(service(0, 0, history).usage(OWNER, false)).isEmpty();
+		assertThat(service(500, 5000, history).usage(OWNER, true)).isEmpty();
+		assertThat(service(500, 5000, history).usage(null, false)).isEmpty();
+		assertThat(new RunBudgetService(500, 5000, "5.3.7", history, CLOCK).usage(OWNER, false)).isEmpty();
+		assertThat(history.counted).isEmpty();
+
+		history.broken = true;
+		assertThat(service(500, 5000, history).usage(OWNER, false)).isEmpty();
 	}
 
 	@Test
