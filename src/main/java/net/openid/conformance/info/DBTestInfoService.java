@@ -224,7 +224,7 @@ public class DBTestInfoService implements TestInfoService {
 		// deliberately not created here: this runs before the server accepts its first
 		// request, and building that index on a production sized TEST_INFO takes long enough
 		// that the pod would fail its liveness probe and be restarted before it finished.
-		// DBStatisticsService builds it in the background instead.
+		// It is built in the background instead: see BackgroundIndexBuild.
 	}
 
 	@Override

@@ -2,12 +2,12 @@ package net.openid.conformance.statistics;
 
 import com.mongodb.MongoException;
 import com.mongodb.client.AggregateIterable;
-import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Accumulators;
 import com.mongodb.client.model.Aggregates;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.Projections;
 import com.mongodb.client.model.Sorts;
+import net.openid.conformance.info.BackgroundIndexBuild;
 import net.openid.conformance.info.DBTestInfoService;
 import net.openid.conformance.info.DBTestPlanService;
 import net.openid.conformance.logging.DBEventLog;
@@ -44,7 +44,7 @@ import java.util.concurrent.TimeUnit;
  * <p>Everything that only needs recent data starts with a {@code $match} on {@code started},
  * which the {@code {started: 1}} index of {@code TEST_INFO} turns into a range scan instead
  * of a collection scan - on a production sized database that is the difference between
- * reading tens of gigabytes and reading a few (see {@link #ensureStartedIndex()} for where
+ * reading tens of gigabytes and reading a few (see {@link #ensureStartedIndexInBackground()} for where
  * that index comes from). Only the all-time series - the run and plan cubes, which are what
  * the charts are - still read a whole collection.
  *
@@ -351,35 +351,15 @@ public class MongoStatisticsSource {
 
 	/**
 	 * Creates the {@code {started: 1}} index of {@code TEST_INFO} unless it is there
-	 * already: the index every windowed pipeline here depends on to be a range of the
-	 * collection rather than the whole of it.
+	 * already, without waiting for it: the index every windowed pipeline here depends on to
+	 * be a range of the collection rather than the whole of it. The pipelines are all
+	 * correct without the index, they just read more.
 	 *
-	 * <p>A deployment big enough for that to matter should have had the index built out of
-	 * band before the release went out, off peak, with {@code mongosh} on the pod:
-	 * {@code db.TEST_INFO.createIndex({started: 1})} - minutes of work, a few hundred MB on
-	 * 7 million documents - and this then reads the index list and creates nothing. Where it
-	 * does have to build it, the build is minutes of work on a large collection, so it must
-	 * not happen on any path something waits for: {@link DBStatisticsService} calls this on
-	 * a background thread of its own, and it is not declared with the suite's other indexes
-	 * in {@code DBTestInfoService}, which are built before the server serves its first
-	 * request.
-	 *
-	 * <p>The index is looked for by its key, not its name: production already has one,
-	 * built long ago under the name {@code started} rather than the {@code started_1}
-	 * MongoDB would derive today, and {@code createIndex} for the same key under a different
-	 * name is not a no-op, it fails with {@code IndexOptionsConflict}.
-	 *
-	 * @throws MongoException if the index cannot be created
+	 * @see BackgroundIndexBuild
 	 */
-	void ensureStartedIndex() {
-		Document key = new Document("started", 1);
-		MongoCollection<Document> collection = mongoTemplate.getCollection(DBTestInfoService.COLLECTION);
-		for (Document index : collection.listIndexes()) {
-			if (key.equals(index.get("key"))) {
-				return;
-			}
-		}
-		collection.createIndex(key);
+	void ensureStartedIndexInBackground() {
+		BackgroundIndexBuild.start("statistics-index", mongoTemplate, DBTestInfoService.COLLECTION, new Document("started", 1),
+			() -> { }, "the statistics pipelines still work without it, they just read more of the collection");
 	}
 
 	/**

@@ -88,43 +88,13 @@ public class DBStatisticsService implements StatisticsService {
 	 * pipeline of {@link MongoStatisticsSource} reads through, on a thread of its own so
 	 * that nothing waits for it.
 	 *
-	 * <p>Deliberately not declared with the suite's other indexes in
-	 * {@code DBTestInfoService.createIndexes()}: that runs in a {@code @PostConstruct}
-	 * before the server accepts its first request, and on a production sized {@code
-	 * TEST_INFO} - millions of documents, tens of gigabytes - the build takes longer than
-	 * the pod's liveness probe allows, so the deployment would be killed and restarted
-	 * mid-build, for ever. Not on the statistics executor either: a build of minutes
-	 * would be minutes the first overview sat behind, and the overview does not need the
-	 * index to be correct, only to be quick.
-	 *
-	 * <p>So this is belt and braces. On a big deployment the index is built out of band
-	 * before the release goes out (see {@link MongoStatisticsSource#ensureStartedIndex()} for
-	 * the command) and this finds it already there, which costs one command; on every other deployment - a
-	 * laptop, a review environment, a fresh install - it is a second of work nobody has to
-	 * remember to do. A failure is logged and left alone: the pipelines are all correct
-	 * without the index, they just read more.
+	 * <p>Not on the statistics executor: a build of minutes would be minutes the first
+	 * overview sat behind, and the overview does not need the index to be correct, only to
+	 * be quick.
 	 */
 	@PostConstruct
 	private void ensureStartedIndexInBackground() {
-		// daemon for the same reason the compute threads are: an index build is never worth
-		// holding a shutdown up for, and the next startup will pick up where this left off
-		daemon("statistics-index").newThread(this::ensureStartedIndex).start();
-	}
-
-	/** Runs on the {@code statistics-index} thread; must not throw, there is nobody to catch it. */
-	private void ensureStartedIndex() {
-		Instant startedAt = Instant.now();
-		logger.info("Ensuring TEST_INFO has the {started: 1} index the statistics windows read through; "
-			+ "this is a no-op where it has been built already, and minutes of work where it has not");
-		try {
-			source.ensureStartedIndex();
-			logger.info("TEST_INFO has the {started: 1} index (took {}ms)",
-				Duration.between(startedAt, Instant.now()).toMillis());
-		} catch (RuntimeException e) {
-			logger.warn("Could not create the {started: 1} index of TEST_INFO after {}ms; the statistics "
-					+ "pipelines still work without it, they just read more of the collection",
-				Duration.between(startedAt, Instant.now()).toMillis(), e);
-		}
+		source.ensureStartedIndexInBackground();
 	}
 
 	/**
