@@ -943,6 +943,8 @@ security_test:
       --set service.url="$CI_ENVIRONMENT_URL" \
       --set service.mtls="$CI_ENVIRONMENT_MTLS_URL" \
       --set replicaCount="$replicas" \
+      --set runBudget.perHour=1000 \
+      --set runBudget.perWeek=5000 \
       $mongo_settings \
       --namespace="$KUBE_NAMESPACE" \
       --version="$CI_PIPELINE_ID-$CI_JOB_ID" \
@@ -961,6 +963,15 @@ security_test:
     kubectl -n ${KUBE_NAMESPACE} exec $MONGO_POD -- \
       mongosh --quiet mongodb://localhost/test_suite --eval \
         "db.API_TOKEN.updateOne({ _id: \"ci_token\" }, { \$set: { _id: \"ci_token\", owner: { sub: \"ci\", iss: \"${CI_ENVIRONMENT_URL}\" }, info: {}, token: \"${CI_TOKEN}\", expires: null } }, { upsert: true })"
+    echo "Inserting run budget overrides"
+    # perHour/perWeek 0 = no limit: our own CI user, and partners who run their CI against our servers by agreement
+    kubectl -n ${KUBE_NAMESPACE} exec $MONGO_POD -- \
+      mongosh --quiet mongodb://localhost/test_suite --eval \
+        "for (const o of [
+          { _id: 'base_ci', owner: { sub: 'ci', iss: '${CI_ENVIRONMENT_URL}' }, note: 'Conformance suite CI', perHour: 0, perWeek: 0, expires: '2999-01-01T00:00:00Z' },
+          { _id: 'base_authlete_ci', owner: { sub: '101874133976679916132', iss: 'https://accounts.google.com' }, note: 'Authlete CI', perHour: 0, perWeek: 0, expires: '2999-01-01T00:00:00Z' },
+          { _id: 'base_connectid_sdk_ci', owner: { sub: '14624535', iss: 'https://gitlab.com' }, note: 'ConnectID SDK CI', perHour: 0, perWeek: 0, expires: '2999-01-01T00:00:00Z' }
+        ]) { db.RUN_BUDGET_OVERRIDE.updateOne({ _id: o._id }, { \$set: o }, { upsert: true }); }"
     echo "Inserting preset tokens"
     OLDIFS=$IFS
     IFS='|'

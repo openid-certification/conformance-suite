@@ -48,7 +48,7 @@ spec:
         - name: MONGODB_HOST
           value: {{ template "appname" . }}-mongodb
         - name: JAVA_EXTRA_ARGS
-          value: {{ .Values.javaArgs | quote }}
+          value: {{ printf "%s -Dfintechlabs.run_budget.per_hour=%d -Dfintechlabs.run_budget.per_week=%d" .Values.javaArgs (int64 .Values.runBudget.perHour) (int64 .Values.runBudget.perWeek) | quote }}
         - name: SIGNING_KEY
           valueFrom:
             secretKeyRef:
