@@ -49,6 +49,11 @@ spec:
           value: {{ template "appname" . }}-mongodb
         - name: JAVA_EXTRA_ARGS
           value: {{ .Values.javaArgs | quote }}
+        # Spring reads these as fintechlabs.run_budget.per_hour and fintechlabs.run_budget.per_week
+        - name: FINTECHLABS_RUN_BUDGET_PER_HOUR
+          value: {{ int64 .Values.runBudget.perHour | quote }}
+        - name: FINTECHLABS_RUN_BUDGET_PER_WEEK
+          value: {{ int64 .Values.runBudget.perWeek | quote }}
         - name: SIGNING_KEY
           valueFrom:
             secretKeyRef:
