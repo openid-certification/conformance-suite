@@ -3,7 +3,9 @@ package net.openid.conformance.openid.federation;
 import net.openid.conformance.condition.AbstractCondition;
 import net.openid.conformance.condition.PreEnvironment;
 import net.openid.conformance.testmodule.Environment;
-import org.springframework.web.util.UriComponentsBuilder;
+import net.openid.conformance.util.OAuthUriUtil;
+
+import java.util.Map;
 
 public class AppendSubToFederationEndpointUrl extends AbstractCondition {
 
@@ -14,12 +16,8 @@ public class AppendSubToFederationEndpointUrl extends AbstractCondition {
 		String sub = env.getString("expected_sub");
 		String endpoint = env.getString("federation_endpoint_url");
 
-		UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(endpoint);
-		if (sub != null) {
-			builder = builder.queryParam("sub", sub);
-		}
-
-		String endpointUrlWithSubParam = builder.build().toUriString();
+		String endpointUrlWithSubParam = sub == null ? endpoint
+			: OAuthUriUtil.appendFormUrlEncodedQuery(endpoint, Map.of("sub", sub));
 
 		env.putString("federation_endpoint_url", endpointUrlWithSubParam);
 

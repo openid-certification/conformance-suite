@@ -3,7 +3,9 @@ package net.openid.conformance.condition.client;
 import net.openid.conformance.condition.AbstractCondition;
 import net.openid.conformance.condition.PreEnvironment;
 import net.openid.conformance.testmodule.Environment;
-import org.springframework.web.util.DefaultUriBuilderFactory;
+import net.openid.conformance.util.OAuthUriUtil;
+
+import java.util.Map;
 
 public class AddQueryToRedirectUri extends AbstractCondition {
 
@@ -13,12 +15,7 @@ public class AddQueryToRedirectUri extends AbstractCondition {
 
 		String redirectUri = env.getString("redirect_uri");
 
-		String redirectUriWithQuery =
-				new DefaultUriBuilderFactory()
-						.uriString(redirectUri)
-						.queryParam("bar", "foo")
-						.build()
-						.toString();
+		String redirectUriWithQuery = OAuthUriUtil.appendFormUrlEncodedQuery(redirectUri, Map.of("bar", "foo"));
 
 		env.putString("redirect_uri", redirectUriWithQuery);
 

@@ -5,13 +5,15 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.openid.conformance.condition.PreEnvironment;
 import net.openid.conformance.testmodule.Environment;
+import net.openid.conformance.util.OAuthUriUtil;
 import org.apache.hc.core5.http.HttpStatus;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClientResponseException;
-import org.springframework.web.util.UriComponentsBuilder;
+
+import java.util.Map;
 
 public class DisallowAccessTokenInQuery extends AbstractCallProtectedResource {
 
@@ -34,14 +36,16 @@ public class DisallowAccessTokenInQuery extends AbstractCallProtectedResource {
 	@Override
 	protected String getUri(Environment env) {
 
-		UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(super.getUri(env));
 		String accessToken = env.getString("access_token", "value");
 		if (Strings.isNullOrEmpty(accessToken)) {
 			throw error("Access token not found");
 		}
-		builder.queryParam("access_token", accessToken);
+		return OAuthUriUtil.appendFormUrlEncodedQuery(super.getUri(env), Map.of("access_token", accessToken));
+	}
 
-		return builder.toUriString();
+	@Override
+	protected boolean isUriAlreadyEncoded() {
+		return true;
 	}
 
 	@Override

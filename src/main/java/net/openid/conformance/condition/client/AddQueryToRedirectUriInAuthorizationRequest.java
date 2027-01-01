@@ -5,7 +5,9 @@ import net.openid.conformance.condition.AbstractCondition;
 import net.openid.conformance.condition.PreEnvironment;
 import net.openid.conformance.testmodule.Environment;
 import net.openid.conformance.testmodule.OIDFJSON;
-import org.springframework.web.util.DefaultUriBuilderFactory;
+import net.openid.conformance.util.OAuthUriUtil;
+
+import java.util.Map;
 
 public class AddQueryToRedirectUriInAuthorizationRequest extends AbstractCondition {
 
@@ -21,12 +23,7 @@ public class AddQueryToRedirectUriInAuthorizationRequest extends AbstractConditi
 
 		String redirectUri = OIDFJSON.getString(request.get("redirect_uri"));
 
-		String redirectUriWithQuery =
-				new DefaultUriBuilderFactory()
-						.uriString(redirectUri)
-						.queryParam("foo", "bar")
-						.build()
-						.toString();
+		String redirectUriWithQuery = OAuthUriUtil.appendFormUrlEncodedQuery(redirectUri, Map.of("foo", "bar"));
 
 		request.remove("redirect_uri");
 		request.addProperty("redirect_uri", redirectUriWithQuery);

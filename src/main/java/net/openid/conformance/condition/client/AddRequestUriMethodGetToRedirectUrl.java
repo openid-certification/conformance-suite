@@ -4,7 +4,9 @@ import net.openid.conformance.condition.AbstractCondition;
 import net.openid.conformance.condition.PostEnvironment;
 import net.openid.conformance.condition.PreEnvironment;
 import net.openid.conformance.testmodule.Environment;
-import org.springframework.web.util.UriComponentsBuilder;
+import net.openid.conformance.util.OAuthUriUtil;
+
+import java.util.Map;
 
 /**
  * Adds request_uri_method=get to the redirect URL as a query parameter.
@@ -21,10 +23,7 @@ public class AddRequestUriMethodGetToRedirectUrl extends AbstractCondition {
 
 		String redirectTo = env.getString("redirect_to_authorization_endpoint");
 
-		String updatedRedirectTo = UriComponentsBuilder.fromUriString(redirectTo)
-			.queryParam("request_uri_method", "get")
-			.build(true) // the redirect URL is already encoded; encoding it again would corrupt it
-			.toUriString();
+		String updatedRedirectTo = OAuthUriUtil.appendFormUrlEncodedQuery(redirectTo, Map.of("request_uri_method", "get"));
 
 		env.putString("redirect_to_authorization_endpoint", updatedRedirectTo);
 

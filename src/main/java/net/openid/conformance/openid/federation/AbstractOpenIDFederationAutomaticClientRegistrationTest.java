@@ -52,18 +52,21 @@ import net.openid.conformance.sequence.client.CreateJWTClientAuthenticationAsser
 import net.openid.conformance.sequence.client.PerformStandardIdTokenChecks;
 import net.openid.conformance.testmodule.OIDFJSON;
 import net.openid.conformance.testmodule.TestFailureException;
+import net.openid.conformance.util.OAuthUriUtil;
 import net.openid.conformance.variant.FAPIAuthRequestMethod;
 import net.openid.conformance.variant.FederationEntityMetadata;
 import net.openid.conformance.variant.VariantSetup;
 import org.apache.commons.lang3.RandomStringUtils;
-import org.apache.hc.core5.net.URIBuilder;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
+import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @SuppressWarnings("unused")
 public abstract class AbstractOpenIDFederationAutomaticClientRegistrationTest extends AbstractOpenIDFederationTest {
@@ -244,34 +247,29 @@ public abstract class AbstractOpenIDFederationAutomaticClientRegistrationTest ex
 		encryptRequestObject();
 
 		String endpointUri = env.getString("primary_entity_statement_jwt", "claims.metadata.openid_provider.authorization_endpoint");
-		URIBuilder uriBuilder = null;
 		try {
-			uriBuilder = new URIBuilder(endpointUri);
+			new URI(endpointUri);
 		} catch (URISyntaxException e) {
 			throw new TestFailureException(getId(), "Invalid authorization endpoint URI", e);
 		}
 
-		String authorizationEndpointUrl;
+		Map<String, String> queryParameters = new LinkedHashMap<>();
 
 		if (FAPIAuthRequestMethod.PUSHED.equals(getRequestMethod())) {
 			callParEndpoint();
 			extractRequestUri();
 			// could use callAndStopOnFailure(BuildRequestObjectByReferenceRedirectToAuthorizationEndpoint.class, "PAR-4"); here?
-			uriBuilder.addParameter("request_uri", env.getString("request_uri"));
-			uriBuilder.addParameter("client_id", env.getString("request_object_claims", "client_id"));
+			queryParameters.put("request_uri", env.getString("request_uri"));
+			queryParameters.put("client_id", env.getString("request_object_claims", "client_id"));
 		} else {
 			createQueryParameters();
-			uriBuilder.addParameter("client_id", env.getString("query_parameters", "client_id"));
-			uriBuilder.addParameter("scope", env.getString("query_parameters", "scope"));
-			uriBuilder.addParameter("response_type", env.getString("query_parameters", "response_type"));
-			uriBuilder.addParameter("request", env.getString("query_parameters", "request"));
+			queryParameters.put("client_id", env.getString("query_parameters", "client_id"));
+			queryParameters.put("scope", env.getString("query_parameters", "scope"));
+			queryParameters.put("response_type", env.getString("query_parameters", "response_type"));
+			queryParameters.put("request", env.getString("query_parameters", "request"));
 		}
 
-		try {
-			authorizationEndpointUrl = uriBuilder.build().toString();
-		} catch (URISyntaxException e) {
-			throw new TestFailureException(getId(), "Invalid authorization endpoint URI", e);
-		}
+		String authorizationEndpointUrl = OAuthUriUtil.appendFormUrlEncodedQuery(endpointUri, queryParameters);
 
 		env.putString("redirect_uri", env.getString("request_object_claims", "redirect_uri"));
 		env.putString("redirect_to_authorization_endpoint", authorizationEndpointUrl);

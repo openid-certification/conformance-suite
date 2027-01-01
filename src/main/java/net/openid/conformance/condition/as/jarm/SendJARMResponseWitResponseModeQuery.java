@@ -7,7 +7,9 @@ import net.openid.conformance.condition.PreEnvironment;
 import net.openid.conformance.condition.as.CreateAuthorizationEndpointResponseParams;
 import net.openid.conformance.testmodule.Environment;
 import net.openid.conformance.testmodule.OIDFJSON;
-import org.springframework.web.util.UriComponentsBuilder;
+import net.openid.conformance.util.OAuthUriUtil;
+
+import java.util.Map;
 
 public class SendJARMResponseWitResponseModeQuery extends AbstractCondition {
 
@@ -19,11 +21,8 @@ public class SendJARMResponseWitResponseModeQuery extends AbstractCondition {
 		JsonObject params = env.getObject(CreateAuthorizationEndpointResponseParams.ENV_KEY);
 		String redirectUri = OIDFJSON.getString(params.remove("redirect_uri"));
 
-		UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(redirectUri);
 		String jarmResponse = env.getString("jarm_response");
-		builder.queryParam("response", jarmResponse);
-
-		String redirectTo = builder.toUriString();
+		String redirectTo = OAuthUriUtil.appendFormUrlEncodedQuery(redirectUri, Map.of("response", jarmResponse));
 
 		log("Redirecting back to client", args("uri", redirectTo));
 

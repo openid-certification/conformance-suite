@@ -3,9 +3,11 @@ package net.openid.conformance.openid.client;
 import net.openid.conformance.condition.as.dynregistration.ValidateClientInitiateLoginUri;
 import net.openid.conformance.testmodule.PublishTestModule;
 import net.openid.conformance.testmodule.TestFailureException;
+import net.openid.conformance.util.OAuthUriUtil;
 import net.openid.conformance.variant.ClientRegistration;
 import net.openid.conformance.variant.VariantConfigurationFields;
-import org.springframework.web.util.UriComponentsBuilder;
+
+import java.util.Map;
 
 @PublishTestModule(
 	testName = "oidcc-client-test-3rd-party-init-login",
@@ -53,11 +55,7 @@ public class OIDCCClient3rdPartyInitiatedLoginTest extends AbstractOIDCCClientTe
 		String initiateLoginUri = env.getString("client", "initiate_login_uri");
 		String issuer = env.getString("issuer");
 
-		UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(initiateLoginUri);
-
-		builder.queryParam("iss", issuer);
-
-		String redirectTo = builder.toUriString();
+		String redirectTo = OAuthUriUtil.appendFormUrlEncodedQuery(initiateLoginUri, Map.of("iss", issuer));
 
 		eventLog.log(getName(), args("msg", "Redirecting user to initiate_login_uri - press 'Proceed with test' to continue",
 			"redirect_to", redirectTo,

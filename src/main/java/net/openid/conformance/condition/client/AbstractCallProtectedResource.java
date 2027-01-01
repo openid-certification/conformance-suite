@@ -16,6 +16,8 @@ import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.client.RestTemplate;
 
 import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.security.KeyManagementException;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
@@ -89,8 +91,24 @@ public abstract class AbstractCallProtectedResource extends AbstractCondition {
 		return requestEntity;
 	}
 
+	/**
+	 * Whether {@link #getUri} returns a URL that is already percent-encoded. Such a URL is sent as it is;
+	 * otherwise RestTemplate encodes it, which would turn an encoded "%2B" into "%252B".
+	 */
+	protected boolean isUriAlreadyEncoded() {
+		return false;
+	}
+
 	protected Environment callProtectedResource(Environment env) {
 		String uri = getUri(env);
+		URI encodedUri = null;
+		if (isUriAlreadyEncoded()) {
+			try {
+				encodedUri = new URI(uri);
+			} catch (URISyntaxException e) {
+				throw error("The protected resource URL is not a valid URI", e, args("url", uri));
+			}
+		}
 
 		try {
 			RestTemplate restTemplate = createRestTemplate(env);
@@ -123,7 +141,9 @@ public abstract class AbstractCallProtectedResource extends AbstractCondition {
 
 			HttpEntity<?> request = new HttpEntity<>(getBody(env), headers);
 
-			ResponseEntity<String> response = restTemplate.exchange(uri, method, request, String.class);
+			ResponseEntity<String> response = encodedUri != null
+				? restTemplate.exchange(encodedUri, method, request, String.class)
+				: restTemplate.exchange(uri, method, request, String.class);
 			JsonObject responseCode = new JsonObject();
 			responseCode.addProperty("code", response.getStatusCode().value());
 			String responseBody = response.getBody();

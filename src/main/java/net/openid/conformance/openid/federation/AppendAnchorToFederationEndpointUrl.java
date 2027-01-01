@@ -3,7 +3,9 @@ package net.openid.conformance.openid.federation;
 import net.openid.conformance.condition.AbstractCondition;
 import net.openid.conformance.condition.PreEnvironment;
 import net.openid.conformance.testmodule.Environment;
-import org.springframework.web.util.UriComponentsBuilder;
+import net.openid.conformance.util.OAuthUriUtil;
+
+import java.util.Map;
 
 public class AppendAnchorToFederationEndpointUrl extends AbstractCondition {
 
@@ -14,12 +16,8 @@ public class AppendAnchorToFederationEndpointUrl extends AbstractCondition {
 		String anchor = env.getString("config", "federation.de_trust_anchor");
 		String endpoint = env.getString("federation_endpoint_url");
 
-		UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(endpoint);
-		if (anchor != null) {
-			builder = builder.queryParam("trust_anchor", anchor);
-		}
-
-		String endpointUrlWithAnchorParam = builder.build().toUriString();
+		String endpointUrlWithAnchorParam = anchor == null ? endpoint
+			: OAuthUriUtil.appendFormUrlEncodedQuery(endpoint, Map.of("trust_anchor", anchor));
 
 		env.putString("federation_endpoint_url", endpointUrlWithAnchorParam);
 

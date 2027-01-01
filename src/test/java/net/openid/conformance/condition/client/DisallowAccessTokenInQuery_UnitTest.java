@@ -82,6 +82,22 @@ public class DisallowAccessTokenInQuery_UnitTest {
 		verify(env, atLeastOnce()).getString("protected_resource_url");
 	}
 
+	@Test
+	public void testEvaluate_tokenWithReservedCharactersReachesServerUnchanged(Hoverfly hoverfly) {
+
+		JsonObject token = new JsonObject();
+		token.addProperty("value", "a+b/c= d%e&f");
+		token.addProperty("type", "Bearer");
+		env.putObject("access_token", token);
+		env.putString("protected_resource_url", "http://good.example.com/accounts");
+
+		cond.execute(env);
+
+		hoverfly.verify(service("good.example.com")
+			.get("/accounts")
+			.queryParam("access_token", "a+b/c= d%e&f"));
+	}
+
 	/**
 	 * Test method for {@link DisallowAccessTokenInQuery#evaluate(Environment)}.
 	 */
