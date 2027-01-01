@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.util.UriBuilder;
 
 import java.util.Set;
 
@@ -47,6 +48,31 @@ public class ArchUnit_UnitTest {
 		)).because("the getAs methods perform implicit conversions that might not be desirable - use OIDFJSON wrapper instead");
 
 		rule.check(allExceptOIDFJSON);
+	}
+
+	/**
+	 * Spring's URI builders percent-encode a query parameter value per RFC 3986, which leaves '+' (and,
+	 * unless {@code encode()} is called, everything else) literal. OAuth endpoints decode queries as
+	 * application/x-www-form-urlencoded (RFC 6749 appendix B), where a literal '+' is a space, so a value
+	 * such as {@code dc+sd-jwt} arrives as {@code dc sd-jwt}. Apache's URIBuilder encodes the value it is
+	 * given correctly, but cannot parse a wallet endpoint such as {@code openid4vp://} and re-encodes a
+	 * query already on the URL, turning a '+' there into "%2B".
+	 */
+	@Test
+	public void doNotAddQueryParametersWithUriBuilders() {
+		JavaClasses mainClasses = new ClassFileImporter()
+			.withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+			.importPackages("net.openid.conformance");
+
+		ArchRule rule = noClasses().should().callMethodWhere(
+			target(nameMatching("queryParam|queryParams|queryParamIfPresent|replaceQueryParam|replaceQueryParams"))
+				.and(target(owner(assignableTo(UriBuilder.class))))
+			.or(target(nameMatching("addParameter|addParameters|setParameter|setParameters"))
+				.and(target(owner(nameMatching("org\\.apache\\..*\\.URIBuilder")))))
+		).because("Spring's URI builders do not percent-encode '+' in a query parameter value, and Apache's"
+			+ " rewrites a query already on the URL - use OAuthUriUtil.appendFormUrlEncodedQuery instead");
+
+		rule.check(mainClasses);
 	}
 
 	/**
