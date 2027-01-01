@@ -297,11 +297,12 @@ public class AbstractOIDCCClientLogoutTest extends AbstractOIDCCClientTest {
 		if(!isOPinit) {
 			postLogoutRedir = env.getString("post_logout_redirect_uri_redirect");
 		}
+		//the template inserts the two escaped values into JavaScript string literals without any further escaping
 		return new ModelAndView("oidccFrontChannelLogout",
 			ImmutableMap.of(
 				"rp_frontchannel_logout_uri", StringEscapeUtils.escapeEcmaScript(env.getString("rp_frontchannel_logout_uri_request_url")),
 				"iframe_loaded_callback_url", env.getString("base_url") + "/frontchannel_logout_callback",
-				"post_logout_redirect_uri_redirect", postLogoutRedir
+				"post_logout_redirect_uri_redirect", StringEscapeUtils.escapeEcmaScript(postLogoutRedir)
 			));
 	}
 
