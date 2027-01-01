@@ -1,9 +1,10 @@
-import { LitElement, html, css } from "lit";
+import { LitElement, html, css, nothing } from "lit";
 import "./cts-modal.js";
 import "./cts-button.js";
 import "./cts-link-button.js";
 import "./cts-data-table.js";
 import "./cts-time.js";
+import "./cts-alert.js";
 import { flashCopyConfirmed } from "../js/cts-copy-flash.js";
 
 // Screen-reader announcement + visible feedback should stay long enough for
@@ -28,6 +29,16 @@ const STYLE_TEXT = css`
     flex-wrap: wrap;
     gap: var(--space-2);
     margin-bottom: var(--space-4);
+  }
+  .cts-token-manager-budget {
+    display: block;
+    margin-bottom: var(--space-4);
+  }
+  .cts-token-manager-budget p {
+    margin: 0 0 var(--space-2) 0;
+  }
+  .cts-token-manager-budget p:last-child {
+    margin-bottom: 0;
   }
   .cts-token-manager-message {
     font-size: var(--fs-13);
@@ -104,6 +115,11 @@ function injectStyles() {
  * user create temporary or permanent tokens, and confirms deletion. Admins
  * see a read-only message instead (admins cannot create tokens).
  *
+ * On a server that limits how many test modules a user can create
+ * (`/api/runner/budget` returns at least one window), a notice above the
+ * buttons shows how much of each limit is used and asks for automated runs to
+ * use a self-hosted copy. A server without limits shows no notice.
+ *
  * The token list is delegated to `<cts-data-table>` in client-side mode;
  * the wrapper supplies columns, the `_tokens` array as `rows`, and a
  * `cellRenderer` for the formatted-date and delete-button cells. The
@@ -124,6 +140,7 @@ class CtsTokenManager extends LitElement {
   static properties = {
     isAdmin: { type: Boolean, attribute: "is-admin" },
     _tokens: { state: true },
+    _budget: { state: true },
     _loading: { state: true },
     _createdToken: { state: true },
     _deleteTokenId: { state: true },
@@ -135,6 +152,7 @@ class CtsTokenManager extends LitElement {
     super();
     this.isAdmin = false;
     this._tokens = [];
+    this._budget = null;
     this._loading = true;
     this._createdToken = "";
     this._deleteTokenId = "";
@@ -153,6 +171,7 @@ class CtsTokenManager extends LitElement {
     super.connectedCallback();
     injectStyles();
     this._fetchTokens();
+    this._fetchBudget();
   }
 
   disconnectedCallback() {
@@ -190,6 +209,20 @@ class CtsTokenManager extends LitElement {
       this._tokens = [];
     } finally {
       this._loading = false;
+    }
+  }
+
+  // The notice is an extra: any failure leaves the page without it.
+  async _fetchBudget() {
+    try {
+      const response = await fetch("/api/runner/budget");
+      if (!response.ok) return;
+      const body = await response.json();
+      if (body && Array.isArray(body.windows) && body.windows.length > 0) {
+        this._budget = body;
+      }
+    } catch (err) {
+      console.warn("Could not load /api/runner/budget", err);
     }
   }
 
@@ -367,6 +400,31 @@ class CtsTokenManager extends LitElement {
     `;
   }
 
+  _renderBudget() {
+    if (!this._budget) return nothing;
+    const count = (n) => Number(n).toLocaleString("en-US");
+    const period = (hours) =>
+      hours === 1 ? "hour" : hours % 24 === 0 ? `${hours / 24} days` : `${hours} hours`;
+    const used = this._budget.windows
+      .map((w) => `${count(w.used)} of ${count(w.limit)} in the last ${period(w.hours)}`)
+      .join(" and ");
+    return html`
+      <cts-alert class="cts-token-manager-budget" variant="info">
+        <p class="budget-usage">
+          This server limits how many test modules each user can create. You have created ${used}.
+        </p>
+        <p class="budget-self-host">
+          For CI and other automated runs, please run your own copy of the conformance suite from
+          the published docker images (tag
+          <code>${this._budget.imageTag}</code> matches this server): see
+          <a href=${this._budget.selfHostingUrl} target="_blank" rel="noopener"
+            >how to build and run the suite</a
+          >. The exception is the final passing run that you submit for certification.
+        </p>
+      </cts-alert>
+    `;
+  }
+
   _renderTokenTable() {
     if (this._tokens.length === 0) {
       return html`<p class="cts-token-manager-message no-tokens-message">
@@ -466,7 +524,7 @@ class CtsTokenManager extends LitElement {
     return html`
       <cts-modal id="createdTokenModal" heading="Token created" size="lg">
         <div class="cts-token-manager-created-modal-body">
-          <p>Here is your new token. This value will only be displayed once.</p>
+          <p> Here is your new token. This value will only be displayed once. </p>
           <pre class="cts-token-manager-token-value created-token-value">${this._createdToken}</pre>
           <div class="cts-token-manager-copy-row">
             <cts-button
@@ -498,7 +556,7 @@ class CtsTokenManager extends LitElement {
       </cts-modal>
 
       <cts-modal id="createdErrorModal" heading="Error">
-        <p class="cts-token-manager-error-message error-message">Error: ${this._error}</p>
+        <p class="cts-token-manager-error-message error-message"> Error: ${this._error} </p>
       </cts-modal>
     `;
   }
@@ -526,7 +584,7 @@ class CtsTokenManager extends LitElement {
 
     return html`
       <div class="cts-token-manager">
-        ${this._renderCreateButtons()} ${this._renderTableArea()}
+        ${this._renderBudget()} ${this._renderCreateButtons()} ${this._renderTableArea()}
       </div>
       ${this._renderModals()}
     `;

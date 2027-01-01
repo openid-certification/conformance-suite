@@ -68,6 +68,10 @@ public class RunBudgetService {
 	}
 
 	/** The limits that apply to one owner; 0 is no limit. */
+	/** How many of the runs a limit allows an owner has created within its window. */
+	public record Usage(Duration window, long limit, long used) {
+	}
+
 	record Limits(long perHour, long perWeek) {
 	}
 
@@ -143,6 +147,33 @@ public class RunBudgetService {
 		}
 	}
 
+	/**
+	 * @param owner the {@code sub} and {@code iss} of a user
+	 * @param admin whether that user is an admin; admins have no budget
+	 * @return for each limit that applies to the owner, how much of it is used; empty when
+	 *     none applies or the database could not be read
+	 */
+	public List<Usage> usage(Map<String, String> owner, boolean admin) {
+		if (!enabled() || !indexReady || admin || owner == null) {
+			return List.of();
+		}
+		try {
+			Instant now = clock.instant();
+			Limits limits = limitsFor(owner, now);
+			List<Usage> usage = new ArrayList<>();
+			if (limits.perHour() > 0) {
+				usage.add(new Usage(HOUR, limits.perHour(), history.countSince(owner, now.minus(HOUR))));
+			}
+			if (limits.perWeek() > 0) {
+				usage.add(new Usage(WEEK, limits.perWeek(), history.countSince(owner, now.minus(WEEK))));
+			}
+			return usage;
+		} catch (RuntimeException e) {
+			logger.warn("Run budget: could not count the runs of owner {}", owner, e);
+			return List.of();
+		}
+	}
+
 	private Limits limitsFor(Map<String, String> owner, Instant now) {
 		for (Document override : history.overrides(owner)) {
 			Instant expires;
@@ -189,8 +220,22 @@ public class RunBudgetService {
 		return "You have created " + overrun.used() + " test modules in the last " + window + " and this server allows "
 			+ overrun.limit() + ". You can create more in " + describe(overrun.retryAfter()) + ". "
 			+ "This server is for interactive testing and for certification; to run the conformance suite from an "
-			+ "automated build, please run your own copy from the published docker images (image tag release-v" + version
+			+ "automated build, please run your own copy from the published docker images (image tag " + imageTag()
 			+ " matches this server): " + SELF_HOSTING_URL;
+	}
+
+	/**
+	 * @return the tag of the published docker image that matches this server
+	 */
+	public String imageTag() {
+		return "release-v" + version;
+	}
+
+	/**
+	 * @return where running your own copy of the conformance suite is documented
+	 */
+	public String selfHostingUrl() {
+		return SELF_HOSTING_URL;
 	}
 
 	private static String describe(Duration wait) {

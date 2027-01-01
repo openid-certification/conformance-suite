@@ -792,6 +792,9 @@ def run_tests():
     resp = plan_bearer.get(f"{base_url}api/runner/available")
     runner.check_status_in("Plan JWT Bearer: cannot hit runner", resp, {401, 403})
 
+    resp = plan_bearer.get(f"{base_url}api/runner/budget")
+    runner.check_status_in("Plan JWT Bearer: cannot hit the run budget", resp, {401, 403})
+
     resp = plan_bearer.get(f"{base_url}api/server")
     runner.check_status_in("Plan JWT Bearer: cannot hit api/server", resp, {401, 403})
 
@@ -982,6 +985,14 @@ def run_tests():
 
     resp = noauth_client.get(f"{base_url}api/runner/available")
     runner.check_status("Unauth: runner rejected", resp, 401)
+
+    resp = noauth_client.get(f"{base_url}api/runner/budget")
+    runner.check_status("Unauth: run budget rejected", resp, 401)
+
+    resp = owner_client.get(f"{base_url}api/runner/budget")
+    runner.check("Owner: run budget answers with a list of windows",
+                 resp.status_code == 200 and isinstance(resp.json().get("windows"), list),
+                 f"HTTP {resp.status_code} {resp.text[:300]}")
 
     resp = noauth_client.get(f"{base_url}api/runner/{test_id}/wait-state",
                              params={"states": "FINISHED", "timeoutMs": 1})
@@ -2073,6 +2084,18 @@ def run_tests():
             message = resp.json().get("error", "")
             runner.check("Run budget: 429 says how to self-host",
                          "docker images" in message and "image tag release-v" in message, f"got {message!r}")
+
+        resp = budget_user.get(f"{base_url}api/runner/budget")
+        windows = resp.json().get("windows", []) if resp.status_code == 200 else []
+        runner.check("Run budget: GET /api/runner/budget reports the user's own limit and usage",
+                     any(w.get("hours") == 1 and w.get("limit") == 1 and w.get("used") == 1 for w in windows),
+                     f"HTTP {resp.status_code} {resp.text[:300]}")
+
+        resp = owner_client.get(f"{base_url}api/runner/budget")
+        windows = resp.json().get("windows", []) if resp.status_code == 200 else []
+        runner.check("Run budget: GET /api/runner/budget does not report another user's usage",
+                     resp.status_code == 200 and not any(w.get("limit") == 1 for w in windows),
+                     f"HTTP {resp.status_code} {resp.text[:300]}")
 
         resp = budget_user.get(f"{base_url}api/plan/{budget_plan_id}")
         runner.check("Run budget: the refused run was not added to the plan",

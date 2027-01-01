@@ -2,6 +2,7 @@ package net.openid.conformance.info;
 
 import com.google.common.collect.ImmutableMap;
 import net.openid.conformance.info.RunBudgetService.Overrun;
+import net.openid.conformance.info.RunBudgetService.Usage;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 
@@ -185,6 +186,32 @@ class RunBudgetService_UnitTest {
 		history.overrides.add(new Document("perHour", 2000).append("expires", 20270101));
 
 		assertThat(service(500, 5000, history).check(OWNER, false).map(Overrun::limit)).contains(500L);
+	}
+
+	@Test
+	void usageCountsEachWindowThatHasALimit() {
+		FakeHistory history = new FakeHistory(12, 312);
+
+		assertThat(service(500, 5000, history).usage(OWNER, false)).containsExactly(
+			new Usage(Duration.ofHours(1), 500, 12), new Usage(Duration.ofDays(7), 5000, 312));
+		assertThat(service(0, 5000, history).usage(OWNER, false)).containsExactly(new Usage(Duration.ofDays(7), 5000, 312));
+
+		history.overrides.add(new Document("perHour", 0).append("perWeek", 0).append("expires", "2027-01-01T00:00:00Z"));
+		assertThat(service(500, 5000, history).usage(OWNER, false)).isEmpty();
+	}
+
+	@Test
+	void usageIsEmptyWhenNoBudgetApplies() {
+		FakeHistory history = new FakeHistory(12, 312);
+
+		assertThat(service(0, 0, history).usage(OWNER, false)).isEmpty();
+		assertThat(service(500, 5000, history).usage(OWNER, true)).isEmpty();
+		assertThat(service(500, 5000, history).usage(null, false)).isEmpty();
+		assertThat(new RunBudgetService(500, 5000, "5.3.7", history, CLOCK).usage(OWNER, false)).isEmpty();
+		assertThat(history.counted).isEmpty();
+
+		history.broken = true;
+		assertThat(service(500, 5000, history).usage(OWNER, false)).isEmpty();
 	}
 
 	@Test
