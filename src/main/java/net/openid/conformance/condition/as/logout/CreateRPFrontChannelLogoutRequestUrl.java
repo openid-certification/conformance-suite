@@ -4,7 +4,10 @@ import net.openid.conformance.condition.AbstractCondition;
 import net.openid.conformance.condition.PostEnvironment;
 import net.openid.conformance.condition.PreEnvironment;
 import net.openid.conformance.testmodule.Environment;
-import org.springframework.web.util.UriComponentsBuilder;
+import net.openid.conformance.util.OAuthUriUtil;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class CreateRPFrontChannelLogoutRequestUrl extends AbstractCondition {
 
@@ -19,13 +22,12 @@ public class CreateRPFrontChannelLogoutRequestUrl extends AbstractCondition {
 			throw error("frontchannel_logout_uri is not defined for the client");
 		}
 
-		UriComponentsBuilder uriBuilder = UriComponentsBuilder.fromUriString(frontchannelLogoutUri);
-
+		Map<String, String> params = new LinkedHashMap<>();
 		if(sessionRequired!=null && sessionRequired.booleanValue()) {
-			uriBuilder.queryParam("iss", env.getString("issuer"));
-			uriBuilder.queryParam("sid", env.getString("session_state_data", "sid"));
+			params.put("iss", env.getString("issuer"));
+			params.put("sid", env.getString("session_state_data", "sid"));
 		}
-		String url = uriBuilder.build().toUriString();
+		String url = OAuthUriUtil.appendFormUrlEncodedQuery(frontchannelLogoutUri, params);
 		log("Created frontchannel_logout_uri request url", args("url", url));
 		env.putString("rp_frontchannel_logout_uri_request_url", url);
 		return env;
