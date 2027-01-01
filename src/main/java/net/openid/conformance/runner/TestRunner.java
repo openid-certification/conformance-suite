@@ -23,6 +23,7 @@ import net.openid.conformance.frontchannel.BrowserControl;
 import net.openid.conformance.frontchannel.BrowserSettings;
 import net.openid.conformance.info.ImageService;
 import net.openid.conformance.info.Plan;
+import net.openid.conformance.info.RunBudgetService;
 import net.openid.conformance.info.SavedConfigurationService;
 import net.openid.conformance.info.TestInfoService;
 import net.openid.conformance.info.TestPlanService;
@@ -44,6 +45,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -67,6 +69,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorCompletionService;
@@ -155,6 +158,9 @@ public class TestRunner implements DataUtils {
 	@Autowired
 	private ServerSettingsReader serverSettingsReader;
 
+	@Autowired
+	private RunBudgetService runBudgetService;
+
 	private ExecutorService executorService = Executors.newCachedThreadPool();
 	private ExecutorCompletionService<Object> executorCompletionService = new ExecutorCompletionService<>(executorService);
 	private FutureWatcher futureWatcher = new FutureWatcher();
@@ -239,6 +245,8 @@ public class TestRunner implements DataUtils {
 		@ApiResponse(responseCode = "404", description = "Couldn't find configuration of plan Id you provided", content = @Content),
 		@ApiResponse(responseCode = "409", description = "There was a failure in creating the test alias",
 			content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ErrorResponse.class))),
+		@ApiResponse(responseCode = "429", description = "The user has created more test modules in the last hour or the last 7 days than this server allows; the Retry-After header says how many seconds to wait",
+			content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ErrorResponse.class))),
 		@ApiResponse(responseCode = "500", description = "Test creation failed",
 			content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ErrorResponse.class)))
 	})
@@ -258,6 +266,13 @@ public class TestRunner implements DataUtils {
 		// private link users ar not permitted to run tests.
 		if (authenticationFacade.isPrivateLinkUser()) {
 			return new ResponseEntity<>(HttpStatus.FORBIDDEN);
+		}
+
+		Optional<RunBudgetService.Overrun> overBudget = runBudgetService.check(authenticationFacade.getPrincipal(), authenticationFacade.isAdmin());
+		if (overBudget.isPresent()) {
+			return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+				.header(HttpHeaders.RETRY_AFTER, String.valueOf(overBudget.get().retryAfter().toSeconds()))
+				.body(stringMap("error", runBudgetService.describe(overBudget.get())));
 		}
 
 		String id = RandomStringUtils.secure().nextAlphanumeric(15);

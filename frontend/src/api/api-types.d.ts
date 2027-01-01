@@ -1623,6 +1623,15 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"];
         };
       };
+      /** @description The user has created more test modules in the last hour or the last 7 days than this server allows; the Retry-After header says how many seconds to wait */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
       /** @description Test creation failed */
       500: {
         headers: {

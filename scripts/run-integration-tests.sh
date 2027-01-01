@@ -154,6 +154,8 @@ if [ "$TEST_SUITE" = "--security-tests" ]; then
     SECURITY_TOKEN=$(python3 -c "import secrets; print(secrets.token_urlsafe(48))")
     SECURITY_TOKEN_2=$(python3 -c "import secrets; print(secrets.token_urlsafe(48))")
     SECURITY_EXPIRED_TOKEN=$(python3 -c "import secrets; print(secrets.token_urlsafe(48))")
+    # a user allowed one test module an hour, for the run budget checks
+    SECURITY_BUDGET_TOKEN=$(python3 -c "import secrets; print(secrets.token_urlsafe(48))")
     mongosh mongodb://127.0.0.1:27017/test_suite --quiet --eval "
       db.API_TOKEN.updateOne(
         { _id: 'security_test_token' },
@@ -169,14 +171,27 @@ if [ "$TEST_SUITE" = "--security-tests" ]; then
         { _id: 'security_test_expired_token' },
         { \$set: { _id: 'security_test_expired_token', owner: { sub: 'security-test', iss: 'https://localhost.emobix.co.uk:8443' }, info: {}, token: '${SECURITY_EXPIRED_TOKEN}', expires: NumberLong(1) } },
         { upsert: true }
-      )" || die "Failed to insert API tokens into MongoDB"
+      );
+      db.API_TOKEN.updateOne(
+        { _id: 'security_test_budget_token' },
+        { \$set: { _id: 'security_test_budget_token', owner: { sub: 'security-test-budget', iss: 'https://localhost.emobix.co.uk:8443' }, info: {}, token: '${SECURITY_BUDGET_TOKEN}', expires: null } },
+        { upsert: true }
+      );
+      db.RUN_BUDGET_OVERRIDE.updateOne(
+        { _id: 'security_test_budget' },
+        { \$set: { owner: { sub: 'security-test-budget', iss: 'https://localhost.emobix.co.uk:8443' }, perHour: 1, expires: '2999-01-01T00:00:00Z' } },
+        { upsert: true }
+      );
+      db.TEST_INFO.deleteMany({ 'owner.sub': 'security-test-budget', 'owner.iss': 'https://localhost.emobix.co.uk:8443' })" || die "Failed to insert API tokens into MongoDB"
     export CONFORMANCE_TOKEN="$SECURITY_TOKEN"
     export CONFORMANCE_TOKEN_2="$SECURITY_TOKEN_2"
     export CONFORMANCE_EXPIRED_TOKEN="$SECURITY_EXPIRED_TOKEN"
+    export CONFORMANCE_BUDGET_TOKEN="$SECURITY_BUDGET_TOKEN"
     export CONFORMANCE_SERVER_HTTP="http://localhost.emobix.co.uk:${SERVER_PORT}/"
     echo "    API tokens inserted into MongoDB"
     java -cp "$APP_CP" "$MAIN_CLASS" \
       --fintechlabs.devmode=false \
+      --fintechlabs.run_budget.per_hour=1000000 \
       --spring.mongodb.uri=mongodb://127.0.0.1:27017/test_suite \
       --fintechlabs.base_url=https://localhost.emobix.co.uk:8443 \
       --fintechlabs.base_mtls_url=https://localhost.emobix.co.uk:8444 \

@@ -185,6 +185,19 @@ class LongPollTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn('Timed out', str(ctx.exception))
 
 
+class RunBudgetTest(unittest.IsolatedAsyncioTestCase):
+
+    async def test_429_on_creating_a_test_is_unrecoverable_and_carries_the_servers_message(self):
+        c = make_conformance()
+        c.httpclient = FakeClient(lambda url, kwargs: FakeResponse(
+            429, {'error': 'run your own copy'}, headers={'retry-after': '120'}))
+        c.httpclient.post = c.httpclient.get
+        with self.assertRaises(UnrecoverableHTTPError) as raised:
+            await c.create_test_from_plan_with_variant('plan1', 'module1', None)
+        self.assertIn('retry after 120 seconds', str(raised.exception))
+        self.assertIn('run your own copy', str(raised.exception))
+
+
 class ServerReadyTest(unittest.IsolatedAsyncioTestCase):
 
     def setUp(self):

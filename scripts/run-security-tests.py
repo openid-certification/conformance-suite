@@ -51,6 +51,8 @@ Environment variables:
                         created over HTTP cannot be shortened)
     CONFORMANCE_TRACES_DIR  the server's browser.playwright.tracesDir as this script sees it
                         (optional; a trace is placed there for the trace list and download checks)
+    CONFORMANCE_BUDGET_TOKEN  API token for a user whose RUN_BUDGET_OVERRIDE document allows one
+                        test module an hour, on a server started with a run budget (optional)
 """
 
 import base64
@@ -2130,6 +2132,42 @@ def run_tests():
         runner.check("Favorites: removed plan no longer in the list",
                      fav_plan_name not in resp.json().get("plans", []),
                      f"got {resp.json()}")
+
+    # ===================================================================
+    # RUN BUDGET (POST /api/runner answers 429 once a user's budget is used)
+    # ===================================================================
+    print("\n--- Run budget ---")
+    budget_token = os.environ.get("CONFORMANCE_BUDGET_TOKEN")
+    if budget_token:
+        budget_user = bearer_client(base_url, budget_token, verify_ssl)
+        budget_plan_id, budget_module = create_test_plan(budget_user, base_url, plan_name, config)
+        runner_params = {"test": budget_module, "plan": budget_plan_id}
+
+        resp = budget_user.post(f"{base_url}api/runner", params=runner_params)
+        runner.check_status("Run budget: a run within the budget is created", resp, 201)
+
+        resp = budget_user.post(f"{base_url}api/runner", params=runner_params)
+        runner.check_status("Run budget: a run over the budget is refused with 429", resp, 429)
+        if resp.status_code == 429:
+            retry_after = resp.headers.get("retry-after", "")
+            runner.check("Run budget: 429 carries Retry-After in seconds, within the hour",
+                         retry_after.isdigit() and 1 <= int(retry_after) <= 3600, f"got {retry_after!r}")
+            message = resp.json().get("error", "")
+            runner.check("Run budget: 429 says how to self-host",
+                         "docker images" in message and "image tag release-v" in message, f"got {message!r}")
+
+        resp = budget_user.get(f"{base_url}api/plan/{budget_plan_id}")
+        runner.check("Run budget: the refused run was not added to the plan",
+                     resp.status_code == 200
+                     and sum(len(m.get("instances", [])) for m in resp.json().get("modules", [])) == 1,
+                     f"HTTP {resp.status_code} {resp.text[:300]}")
+
+        resp = owner_client.post(f"{base_url}api/runner", params={"test": budget_module, "plan": budget_plan_id})
+        runner.check_status("Run budget: another user is still answered as before (404 for a plan that is not theirs)",
+                            resp, 404)
+        budget_user.close()
+    else:
+        print("  NOTE: CONFORMANCE_BUDGET_TOKEN not set; skipping run budget checks")
 
     owner_client.close()
 

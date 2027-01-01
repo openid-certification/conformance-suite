@@ -78,6 +78,7 @@ services:
      - ./traces/:/traces/
     environment:
      - DEVMODE=${DEVMODE:-true}
+     - RUN_BUDGET_PER_HOUR=${RUN_BUDGET_PER_HOUR:-0}
     entrypoint: /bin/sh
     command:
      - -c
@@ -95,6 +96,7 @@ services:
        --fintechlabs.base_http_url=http://server:8080
        --fintechlabs.devmode=$$DEVMODE
        --fintechlabs.startredir=true
+       --fintechlabs.run_budget.per_hour=$$RUN_BUDGET_PER_HOUR
     links:
      - mongodb:mongodb
     depends_on:

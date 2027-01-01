@@ -24,7 +24,7 @@ class ServerUnavailableError(Exception):
 
 
 class UnrecoverableHTTPError(Exception):
-    """Raised on HTTP errors that cannot be resolved by retrying (e.g. 401)."""
+    """Raised on HTTP errors that cannot be resolved by retrying (e.g. 401, or 429 when the run budget is used up)."""
     pass
 
 
@@ -254,7 +254,7 @@ class Conformance(object):
         return response.json()
 
     async def _request(self, method, label, expected_status, **kwargs):
-        """Make an HTTP request, raising ServerUnavailableError on connection failures or 502."""
+        """Make an HTTP request, raising ServerUnavailableError on connection failures or 502, and UnrecoverableHTTPError on 401 or 429."""
         try:
             response = await method(**kwargs)
         except Exception as e:
@@ -263,6 +263,10 @@ class Conformance(object):
             raise ServerUnavailableError("{} failed - HTTP {:d} {}".format(label, response.status_code, response.content))
         if response.status_code == 401:
             raise UnrecoverableHTTPError("{} failed - HTTP 401 (auth token is invalid, server may have been redeployed)".format(label))
+        if response.status_code == 429:
+            # the run budget of this user is used up; the server's message says what to do
+            raise UnrecoverableHTTPError("{} failed - HTTP 429 (retry after {} seconds): {}".format(
+                label, response.headers.get("retry-after", "?"), self._extract_error_message(response)))
         if response.status_code != expected_status:
             raise Exception("{} failed - HTTP {:d} {}".format(label, response.status_code, response.content))
         return response
