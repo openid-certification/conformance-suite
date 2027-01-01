@@ -8,7 +8,10 @@ import net.openid.conformance.condition.PostEnvironment;
 import net.openid.conformance.condition.PreEnvironment;
 import net.openid.conformance.testmodule.Environment;
 import net.openid.conformance.testmodule.OIDFJSON;
-import org.springframework.web.util.UriComponentsBuilder;
+import net.openid.conformance.util.OAuthUriUtil;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class BuildRedirectToEndSessionEndpoint extends AbstractCondition {
 
@@ -24,14 +27,13 @@ public class BuildRedirectToEndSessionEndpoint extends AbstractCondition {
 		}
 
 		// send a front channel request to start things off
-		UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(endSessionEndpoint);
-
+		Map<String, String> params = new LinkedHashMap<>();
 		for (String key : endSessionEndpointRequest.keySet()) {
 			JsonElement element = endSessionEndpointRequest.get(key);
-			builder.queryParam(key, OIDFJSON.getString(element));
+			params.put(key, OIDFJSON.getString(element));
 		}
 
-		String redirectTo = builder.toUriString();
+		String redirectTo = OAuthUriUtil.appendFormUrlEncodedQuery(endSessionEndpoint, params);
 
 		logSuccess("Sending to end_session endpoint", args("redirect_to_end_session_endpoint", redirectTo));
 

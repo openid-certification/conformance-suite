@@ -15,8 +15,8 @@ public class CreateRandomEndSessionState extends AbstractCondition {
 		// set for state; assume it is in same as state defined in RFC6749
 		String state = RFC6749AppendixASyntaxUtils.generateVSChar(50, 10, 30);
 
-		// the way we encode urls escapes + incorrectly in the url query currently, so don't include '+'s
-		// @see net.openid.conformance.condition.client.BuildPlainRedirectToAuthorizationEndpoint_UnitTest.testEscape
+		// '+' and space are kept out of the value: whether the OP round-trips them through its form decoding
+		// and encoding is not something the logout tests check
 		state = state.replace('+', '~');
 		state = state.replace(' ', '~');
 
