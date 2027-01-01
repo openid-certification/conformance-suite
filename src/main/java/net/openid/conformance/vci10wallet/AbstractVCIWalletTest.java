@@ -577,14 +577,6 @@ public abstract class AbstractVCIWalletTest extends net.openid.conformance.fapi2
 		return null;
 	}
 
-	protected JsonObject createRequestEncryptionConfig() {
-		return VCICredentialIssuerMetadataBuilder.createRequestEncryptionConfig(env);
-	}
-
-	protected JsonObject createResponseEncryptionConfig() {
-		return VCICredentialIssuerMetadataBuilder.createResponseEncryptionConfig();
-	}
-
 	protected void configureSupportedCredentialConfigurations() {
 		JsonObject supportedCredentialConfigurations = getSupportedCredentialConfigurations(getTestExecutionManager().getTestId());
 		VCICredentialIssuerMetadataBuilder.configureSupportedCredentialConfigurations(env,
