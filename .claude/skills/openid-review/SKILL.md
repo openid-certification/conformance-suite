@@ -114,6 +114,12 @@ Concentrate on findings related to changes made on the branch — flag pre-exist
 - Non-breaking additions (new optional response fields, new optional query params) are fine but worth noting
 - In particular, changes to run-tests.sh may be a sign of a breaking change for external users - for example a variant changing name
 
+### Agent Portability
+- New or changed repository guidance, skills and reusable agent workflows must be provider-neutral and usable by Codex as well as Claude Code. Flag a new Claude-only implementation or a dependency on a proprietary tool/plugin without a documented, workable equivalent or fallback as an important finding.
+- Keep shared skills, helpers and supporting files as tracked regular files in `.agents/skills/<name>/` at the applicable project scope. `.claude/skills/<name>` is only a same-name relative compatibility symlink (no regular files or nested implementation directories there). The CI guard checks committed skill trees, and the local pre-commit hook checks the index; neither can prove semantic portability. Do not duplicate implementations in other provider-specific directories such as commands, agents, workflows, rules or hooks. A thin adapter outside `.claude/skills/` is acceptable only if it delegates to shared behavior and its provider-specific purpose is documented. Review whether claimed Claude support still has a discoverable alias where needed.
+- Prefer capability-based wording, standard file or CLI interfaces, and explicit handling when tools, credentials, parallel reviewers or artifact delivery are unavailable. Genuinely provider-specific settings and thin adapters may remain provider-specific, but must be scoped, documented and not be necessary for a shared workflow to operate.
+- Require evidence of discovery and a bounded invocation or equivalent fixture on both Codex and Claude for shared workflow changes; distinguish tests actually run from unsupported capabilities or untested providers.
+
 ### Git Hygiene
 - Commits should be logical and complete — no "fix" commits that correct earlier commits in the same MR (these should be squashed/fixup'd before review)
 - Clean, meaningful commit messages following [best practices](https://chris.beams.io/posts/git-commit/)

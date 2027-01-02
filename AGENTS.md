@@ -2,6 +2,10 @@
 
 This file provides guidance to coding agents when working with code in this repository.
 
+## Agent portability
+
+Shared skills belong in `.agents/skills/` as tracked regular files. At root or nested scope, use same-name relative `.claude/skills/` links for Claude discovery. Shared workflows must support Codex and Claude; document provider-specific adapters and fallbacks.
+
 ## Project Overview
 
 This is the OpenID Foundation conformance suite - a Spring Boot application that validates implementations of OpenID Connect, FAPI1, FAPI2, FAPI-CIBA, OpenID for Identity Assurance (eKYC), Verifiable Credentials (VCI), and Verifiable Presentations (VP).
@@ -435,6 +439,7 @@ jobs they mirror:
 | Hook | CI job |
 |---|---|
 | `fix-whitespace` | the whitespace step of `fast-checks` |
+| `agent-skill-portability` | the committed skill-tree check in `fast-checks` (local hook checks the staged index) |
 | `mvn-check` | the Checkstyle/PMD half of `test` |
 | `prettier` | the `format:check` step of `frontend_lint` |
 | `frontend-checks` | `frontend_lint` (`npm run test:ci`) |

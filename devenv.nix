@@ -205,6 +205,13 @@ in
       entry = "python3 scripts/checkwhitespace.py --fix";
       pass_filenames = false;
     };
+  git-hooks.hooks.agent-skill-portability = {
+      enable = true;
+      name = "Agent skill portability";
+      entry = "python3 scripts/check_agent_skill_portability.py --index";
+      pass_filenames = false;
+      always_run = true;
+    };
   git-hooks.hooks.mvn-check = {
       enable = true;
       name = "PMD and Checkstyle";

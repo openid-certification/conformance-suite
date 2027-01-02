@@ -291,6 +291,7 @@ fast-checks:
     - ./scripts/checkwhitespace.py
     - pip install --quiet -r scripts/requirements.txt
     - ./scripts/run-python-tests.sh
+    - python3 scripts/check_agent_skill_portability.py
     - python3 scripts/spec_library.py check
   only:
     - branches
