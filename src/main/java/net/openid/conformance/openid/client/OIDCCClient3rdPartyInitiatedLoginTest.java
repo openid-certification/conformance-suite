@@ -26,7 +26,7 @@ public class OIDCCClient3rdPartyInitiatedLoginTest extends AbstractOIDCCClientTe
 
 		if (clientRegistrationType == ClientRegistration.DYNAMIC_CLIENT) {
 			// run in background so it gets recorded in the log after the response is sent to the client
-			getTestExecutionManager().runInBackground(() -> {
+			getTestExecutionManager().tryRunInBackground(() -> {
 				setStatus(Status.RUNNING);
 				redirectToInitiateLoginUri();
 				return "done";

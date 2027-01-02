@@ -62,7 +62,7 @@ public class OIDCCClientTestFrontChannelLogoutOPInitiated extends AbstractOIDCCC
 	}
 
 	protected void waitAndSendLogoutRequest() {
-		getTestExecutionManager().runInBackground(() -> {
+		getTestExecutionManager().tryRunInBackground(() -> {
 			Thread.sleep(2 * 1000);
 			if (getStatus().equals(Status.WAITING)) {
 				setStatus(Status.RUNNING);

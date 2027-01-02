@@ -61,7 +61,7 @@ public class OIDCCClientTestIdTokenSigAlgNone extends AbstractOIDCCClientTest {
 	 */
 	@Override
 	protected void startWaitingForTimeout() {
-		getTestExecutionManager().runInBackground(() -> {
+		getTestExecutionManager().tryRunInBackground(() -> {
 			Thread.sleep(waitTimeoutSeconds * 1000L);
 			if (getStatus().equals(Status.WAITING)) {
 				setStatus(Status.RUNNING);

@@ -1384,9 +1384,10 @@ public abstract class AbstractOIDCCClientTest extends AbstractTestModule {
 	 * Only use in tests that need to wait for a timeout
 	 * As the client hasn't called an endpoint after waitTimeoutSeconds (from configuration) seconds,
 	 * assume it has correctly detected the error and aborted.
+	 * Does nothing if the test is already finishing, as there is nothing left to wait for.
 	 */
 	protected void startWaitingForTimeout() {
-		getTestExecutionManager().runInBackground(() -> {
+		getTestExecutionManager().tryRunInBackground(() -> {
 			Thread.sleep(waitTimeoutSeconds * 1000L);
 			if (getStatus().equals(Status.WAITING)) {
 				setStatus(Status.RUNNING);
