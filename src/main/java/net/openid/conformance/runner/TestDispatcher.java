@@ -22,6 +22,7 @@ import net.openid.conformance.testmodule.TestModule;
 import net.openid.conformance.testmodule.UserFacing;
 import org.apache.hc.core5.http.NameValuePair;
 import org.apache.hc.core5.net.URLEncodedUtils;
+import org.apache.tomcat.util.http.InvalidParameterException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,21 +31,19 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.util.AntPathMatcher;
-import org.springframework.util.CollectionUtils;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.util.ObjectUtils;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.view.RedirectView;
 
 import java.lang.reflect.Method;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -76,9 +75,7 @@ public class TestDispatcher implements DataUtils {
 		HttpServletRequest req, HttpServletResponse res,
 		HttpSession session,
 		@RequestHeader MultiValueMap<String, String> headers,
-		@RequestBody(required = false) String body,
-		@RequestHeader(name = "Content-type", required = false) MediaType contentType,
-		@RequestParam(required=false) Map<String,String> requestParams) {
+		@RequestHeader(name = "Content-type", required = false) MediaType contentType) {
 
 		/*
 		 * We have to parse the path by hand so that we can match the substrings that apply
@@ -128,25 +125,18 @@ public class TestDispatcher implements DataUtils {
 			// convert the parameters and headers into a JSON object to make it easier for the test modules to ingest
 			JsonObject requestParts = new JsonObject();
 			requestParts.add("headers", mapToJsonObject(headers, true)); // do lowercase headers
-			MultiValueMap<String, String> queryParams = convertQueryStringParamsToMap(req.getQueryString());
-			requestParts.add("query_string_params", mapToJsonObject(queryParams, false));
+			requestParts.add("query_string_params", mapToJsonObject(convertQueryStringParamsToMap(req.getQueryString()), false));
 			requestParts.addProperty("method", req.getMethod().toUpperCase()); // method is always uppercase
 			requestParts.addProperty("request_url", req.getRequestURL().toString());
 
-			if (contentType != null
-				&& body == null
-				&& contentType.equalsTypeAndSubtype(MediaType.APPLICATION_FORM_URLENCODED)
-				&& !CollectionUtils.isEmpty(requestParams)) {
-				// workaround for changes in request body parsing when migrating from Spring Boot V2 to Spring Boot V3.
-				// Sometimes the request body for a FORM POST was empty, but `requestParams` properly captured the form parameter and query parameter values.
-				// The following ensures that the body is properly populated.
-				requestParams.keySet().removeIf(queryParams::containsKey); // remove query parameters as they are already captured in `queryParams`
-				body = String.join("&", requestParams.entrySet().stream()
-					.map(nameValue -> nameValue.getKey() + "=" + nameValue.getValue())
-					.toList());
-			}
+			String invalidInput = findErrorInQueryString(req); // why the request cannot be passed to the test, if it cannot
 
-			if (body != null) {
+			byte[] rawBody = RawRequestBodyFilter.getBody(req);
+			if (rawBody.length > RawRequestBodyFilter.MAX_BODY_SIZE) {
+				invalidInput = "The request body is larger than the " + RawRequestBodyFilter.MAX_BODY_SIZE + " bytes the conformance suite accepts.";
+			} else if (rawBody.length > 0) {
+				Charset charset = contentType != null && contentType.getCharset() != null ? contentType.getCharset() : StandardCharsets.UTF_8;
+				String body = new String(rawBody, charset);
 				requestParts.addProperty("body", body);
 
 				// check the content type and try to parse it if it's JSON
@@ -161,21 +151,17 @@ public class TestDispatcher implements DataUtils {
 					}
 
 					if (contentType.equalsTypeAndSubtype(MediaType.APPLICATION_FORM_URLENCODED)) {
-						requestParts.add("body_form_params", mapToJsonObject(convertQueryStringParamsToMap(body), false));
+						try {
+							requestParts.add("body_form_params", mapToJsonObject(UrlEncodedFormParser.parse(rawBody), false));
+						} catch (InvalidParameterException e) {
+							invalidInput = describeInvalidInput("request body", e);
+						}
 					}
 				}
 			}
 
 			Object response;
-			logIncomingHttpRequest(test, path, requestParts);
-
-			if (TestModule.Status.CREATED.equals(test.getStatus())) {
-				if (path.endsWith("/client1_jwks") || path.endsWith("/.well-known/openid-federation")) {
-					// workaround for the issue seen in https://gitlab.com/openid/conformance-suite/-/issues/945
-				} else {
-					throw new TestFailureException(test.getId(), "Please wait for the test to be in WAITING state. The current status is CREATED");
-				}
-			}
+			logAndCheckIncomingHttpRequest(test, path, requestParts, invalidInput);
 
 			try {
 				if (path.startsWith(TEST_PATH)) {
@@ -231,9 +217,13 @@ public class TestDispatcher implements DataUtils {
 	public Object handleWellKnownWebFingerRequest(
 		HttpServletRequest servletRequest, HttpServletResponse servletResponse,
 		HttpSession httpSession,
-		@RequestHeader MultiValueMap<String, String> headers,
-		@RequestParam(required = false) String resource,
-		@RequestParam(required = false) String rel) {
+		@RequestHeader MultiValueMap<String, String> headers) {
+
+		// decoded leniently, so that a malformed query can still be reported in the log of the test it is for
+		MultiValueMap<String, String> queryParams = convertQueryStringParamsToMap(servletRequest.getQueryString());
+		String resource = queryParams.getFirst("resource");
+		String rel = queryParams.getFirst("rel");
+		String invalidQuery = findErrorInQueryString(servletRequest);
 
 		logger.error("webfinger: resource='"+resource+"' rel='"+rel+"'");
 		//resource
@@ -242,7 +232,7 @@ public class TestDispatcher implements DataUtils {
 			//If the "resource" parameter is absent or malformed, the WebFinger
 			//   resource MUST indicate that the request is bad as per Section 10.4.1
 			//   of RFC 2616 [2].
-			return new ResponseEntity<>(Map.of("error", "resource parameter missing"),HttpStatus.BAD_REQUEST);
+			return new ResponseEntity<>(Map.of("error", invalidQuery != null ? invalidQuery : "resource parameter missing"),HttpStatus.BAD_REQUEST);
 		}
 		String testName = null;
 		String alias = null;
@@ -291,12 +281,9 @@ public class TestDispatcher implements DataUtils {
 			if(test instanceof AbstractOIDCCClientTest clientTest) {
 				JsonObject requestParts = new JsonObject();
 				requestParts.add("headers", mapToJsonObject(headers, true)); // do lowercase headers
-				requestParts.add("query_string_params", mapToJsonObject(convertQueryStringParamsToMap(servletRequest.getQueryString()), false));
+				requestParts.add("query_string_params", mapToJsonObject(queryParams, false));
 				requestParts.addProperty("method", servletRequest.getMethod().toUpperCase()); // method is always uppercase
-				logIncomingHttpRequest(test, "/.well-known/webfinger", requestParts);
-				if (TestModule.Status.CREATED.equals(test.getStatus())) {
-					throw new TestFailureException(test.getId(), "Please wait for the test to be in WAITING state. The current status is CREATED");
-				}
+				logAndCheckIncomingHttpRequest(test, "/.well-known/webfinger", requestParts, invalidQuery);
 				Object response = clientTest.handleWebfingerRequest(testName, resourcePrefix, resource, requestParts);
 				logOutgoingHttpResponse(test, "/.well-known/webfinger", response);
 				if(response instanceof ResponseEntity) {
@@ -308,14 +295,53 @@ public class TestDispatcher implements DataUtils {
 				return new ResponseEntity<>(HttpStatus.BAD_REQUEST);
 			}
 
+		} catch (TestInterruptedException e) {
+			throw e;
 		} catch (Exception | Error e) {
 			throw new TestFailureException(test.getId(), e);
 		}
 	}
 
+	/**
+	 * Logs a request to a test, and fails the test if the request cannot be passed to it.
+	 *
+	 * @param invalidInput why the request is invalid, or null if it is valid
+	 */
+	private void logAndCheckIncomingHttpRequest(TestModule test, String path, JsonObject requestParts, String invalidInput) {
+		logIncomingHttpRequest(test, path, requestParts);
+
+		if (invalidInput != null) {
+			throw new TestFailureException(test.getId(), invalidInput);
+		}
+
+		if (TestModule.Status.CREATED.equals(test.getStatus())) {
+			if (path.endsWith("/client1_jwks") || path.endsWith("/.well-known/openid-federation")) {
+				// workaround for the issue seen in https://gitlab.com/openid/conformance-suite/-/issues/945
+			} else {
+				throw new TestFailureException(test.getId(), "Please wait for the test to be in WAITING state. The current status is CREATED");
+			}
+		}
+	}
+
+	/** @return a description of what is wrong with the query string, or null if it is valid */
+	private static String findErrorInQueryString(HttpServletRequest request) {
+		try {
+			UrlEncodedFormParser.parse(request.getQueryString());
+			return null;
+		} catch (InvalidParameterException e) {
+			return describeInvalidInput("URL query string '" + request.getQueryString() + "'", e);
+		}
+	}
+
+	private static String describeInvalidInput(String where, InvalidParameterException e) {
+		return "The " + where + " is not valid application/x-www-form-urlencoded data. Each parameter must have a name, any"
+			+ " percent-encoding must be complete and decode to UTF-8, and there can be at most "
+			+ UrlEncodedFormParser.MAX_PARAMETERS + " parameters. The parser reported: " + e.getMessage();
+	}
+
 	@SuppressWarnings("deprecation")
 	protected MultiValueMap<String, String> convertQueryStringParamsToMap(String queryString) {
-		List<NameValuePair> parameters = ObjectUtils.isEmpty(queryString) ? List.of() : URLEncodedUtils.parse(queryString, Charset.defaultCharset(), '&');
+		List<NameValuePair> parameters = ObjectUtils.isEmpty(queryString) ? List.of() : URLEncodedUtils.parse(queryString, StandardCharsets.UTF_8, '&');
 		MultiValueMap<String, String> queryParams = new LinkedMultiValueMap<>();
 
 		for (NameValuePair pair : parameters) {

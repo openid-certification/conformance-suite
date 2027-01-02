@@ -49,6 +49,11 @@ public class MongoKeyWrapper_UnitTest {
 		assertTrue(MongoKeyWrapper.needsWrapping(MongoKeyWrapper.WRAPPED_KEY_PREFIX + "abcdef"));
 	}
 
+	@Test
+	public void needsWrapping_keyWithNul_true() {
+		assertTrue(MongoKeyWrapper.needsWrapping("a\0b"));
+	}
+
 	// --- nextWrappedKey ---
 
 	@Test

@@ -16,8 +16,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Wrap/unwrap helpers for keys MongoDB cannot store directly (those containing {@code .} or
- * {@code $}). The two halves used to live in separate classes coupled only by the bare
+ * Wrap/unwrap helpers for keys MongoDB cannot store directly (those containing {@code .},
+ * {@code $} or a NUL character). The two halves used to live in separate classes coupled only by the bare
  * {@value #WRAPPED_KEY_PREFIX} string literal -- {@link GsonObjectToBsonDocumentConverter}
  * wrapped on write and {@code CollapsingGsonHttpMessageConverter} unwrapped on read.
  *
@@ -44,7 +44,7 @@ public final class MongoKeyWrapper {
 
 	/** A key needs wrapping if Mongo couldn't store it verbatim, or if it would collide with the wrapper sentinel. */
 	public static boolean needsWrapping(String key) {
-		return key.contains(".") || key.contains("$") || key.startsWith(WRAPPED_KEY_PREFIX);
+		return key.contains(".") || key.contains("$") || key.contains("\0") || key.startsWith(WRAPPED_KEY_PREFIX);
 	}
 
 	/** Generate a fresh wrapped-key envelope id with a random suffix. */
@@ -61,7 +61,7 @@ public final class MongoKeyWrapper {
 	}
 
 	/**
-	 * Recursively wrap dotted, dollar, or already-wrapped keys, and replace {@link JsonNull}
+	 * Recursively wrap dotted, dollar, NUL-containing or already-wrapped keys, and replace {@link JsonNull}
 	 * values with {@link #JSON_NULL_SENTINEL}. Primitive values pass through unchanged.
 	 */
 	public static JsonElement wrap(JsonElement source) {

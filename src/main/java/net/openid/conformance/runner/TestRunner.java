@@ -920,6 +920,7 @@ public class TestRunner implements DataUtils {
 
 		errorResponse.addProperty("cause", error.getCause() != null ? error.getCause().getMessage() : null);
 		errorResponse.addProperty("testId", error.getTestId());
-		return new ResponseEntity<>(errorResponse, statusCode);
+		// with the content type set, the client gets this response even if it does not accept JSON
+		return ResponseEntity.status(statusCode).contentType(MediaType.APPLICATION_JSON).body(errorResponse);
 	}
 }
