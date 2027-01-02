@@ -508,11 +508,9 @@ public abstract class AbstractOIDCCClientTest extends AbstractTestModule {
 	@Override
 	public Object handleHttp(String path, HttpServletRequest req, HttpServletResponse servletResponse, HttpSession session, JsonObject requestParts) {
 
-		if (getStatus() == Status.FINISHED) {
+		if (!setStatusRunningUnlessFinished()) {
 			return handleHttpAfterFinish(path, servletResponse, requestParts);
 		}
-
-		setStatus(Status.RUNNING);
 
 		Object responseObject = handleIncomingRequest(path, servletResponse, requestParts);
 
@@ -521,6 +519,22 @@ public abstract class AbstractOIDCCClientTest extends AbstractTestModule {
 		}
 
 		return responseObject;
+	}
+
+	/**
+	 * Moves the test to RUNNING to handle a request, taking the test's lock. Returns false, without the lock, if the
+	 * test has finished, including when it finishes while this waits for the lock. Any other status that can't change
+	 * to RUNNING is an error, as in {@link #setStatus}.
+	 */
+	private boolean setStatusRunningUnlessFinished() {
+		if (setStatusRunningIfWaiting()) {
+			return true;
+		}
+		if (getStatus() == Status.FINISHED) {
+			return false;
+		}
+		setStatus(Status.RUNNING);
+		return true;
 	}
 
 	/**
