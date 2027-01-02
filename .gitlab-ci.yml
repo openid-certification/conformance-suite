@@ -228,11 +228,31 @@ compare_panva:
   script:
     - run_compare panva_test
 
+# local_test runs once per scripted-browser engine and each run exports a full set of result zips;
+# compare-results.py refuses two results for one test, so each engine's results are compared in a
+# job of their own. Both are compared against the selenium results of master's latest passed
+# pipeline: the comparison leaves the scripted browser's own log entries out, so the engines should
+# produce the same results. Until the engine matrix has reached master, the job there is still the
+# plain 'local_test', hence the second name (a name that does not exist is skipped).
 compare_local:
   <<: *compare
-  needs: ["local_test"]
+  needs:
+    - job: local_test
+      parallel:
+        matrix:
+          - BROWSER_ENGINE: selenium
   script:
-    - run_compare local_test
+    - 'run_compare "local_test: [selenium]" local_test'
+
+compare_local_playwright:
+  <<: *compare
+  needs:
+    - job: local_test
+      parallel:
+        matrix:
+          - BROWSER_ENGINE: playwright
+  script:
+    - 'run_compare "local_test: [selenium]" local_test'
 
 compare_client:
   <<: *compare
@@ -534,6 +554,19 @@ local_test:
   services:
     - docker:dind
   needs: ["build"]
+  # Run the local provider tests once per scripted-browser engine; BROWSER_ENGINE is picked up by
+  # docker-compose-localtest.yml and passed to the server as -Dbrowser.engine
+  parallel:
+    matrix:
+      - BROWSER_ENGINE: selenium
+      - BROWSER_ENGINE: playwright
+  variables:
+    # Playwright tracing records screenshots and DOM snapshots of every scripted-browser run even in
+    # the compose file's default 'on-failure' mode (it only decides at the end whether to keep the
+    # trace), which is measurable overhead over ~1000 modules. Off here; set to on-failure when a
+    # failing scripted-browser run needs a trace, or to true when the test fails after a browser run
+    # that went through (see the traces/ artifact below), and locally.
+    BROWSER_TRACE: "false"
   script:
     - apk add docker-compose
     - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml pull mongodb oidcc-provider
@@ -543,18 +576,21 @@ local_test:
     - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml logs --tail="all" oidcc-provider
     - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml run test
   after_script:
-    - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml logs --tail="all" oidcc-provider > $CI_PROJECT_DIR/oidcc-provider-log.txt
-    - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml logs --tail="all" server > $CI_PROJECT_DIR/server-log.txt
-    - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml exec -T mongodb mongodump --db=test_suite --archive=/data/db/mongodb-dump.gz --gzip
+    - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml logs --tail="all" oidcc-provider > $CI_PROJECT_DIR/oidcc-provider-log-${BROWSER_ENGINE}.txt
+    - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml logs --tail="all" server > $CI_PROJECT_DIR/server-log-${BROWSER_ENGINE}.txt
+    - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml exec -T mongodb mongodump --db=test_suite --archive=/data/db/mongodb-dump-${BROWSER_ENGINE}.gz --gzip
     - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml down
   artifacts:
     access: developer
     when: always
     paths:
-      - oidcc-provider-log.txt
-      - server-log.txt
-      - mongo/data/mongodb-dump.gz
+      - oidcc-provider-log-*.txt
+      - server-log-*.txt
+      - mongo/data/mongodb-dump-*.gz
       - "*.zip"
+      # Playwright traces (open with 'npx playwright show-trace'); only written when BROWSER_TRACE above is
+      # on-failure or true
+      - traces/
 
 security_test:
   stage: test
@@ -586,7 +622,7 @@ security_test:
     # an API token that expired at the epoch, for the expiry check (the 24-hour TTL cannot be shortened over HTTP)
     - export SECURITY_EXPIRED_TOKEN=$(cat /dev/urandom | tr -dc 'a-zA-Z0-9' | head -c 64)
     - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml exec -T mongodb mongosh mongodb://localhost/test_suite --quiet --eval "db.API_TOKEN.updateOne({_id:'ci_security_expired_token'}, {\$set:{_id:'ci_security_expired_token', owner:{sub:'ci',iss:'https://nginx:8443'}, info:{}, token:'$SECURITY_EXPIRED_TOKEN', expires:NumberLong(1)}}, {upsert:true})"
-    - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml run --entrypoint "../conformance-suite/.gitlab-ci/run-tests.sh" -e CONFORMANCE_SERVER=https://nginx:8443/ -e CONFORMANCE_SERVER_HTTP=http://server:8080/ -e CONFORMANCE_TOKEN=$SECURITY_TOKEN -e CONFORMANCE_TOKEN_2=$SECURITY_TOKEN_2 -e CONFORMANCE_EXPIRED_TOKEN=$SECURITY_EXPIRED_TOKEN test --security-tests
+    - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml run --entrypoint "../conformance-suite/.gitlab-ci/run-tests.sh" -e CONFORMANCE_SERVER=https://nginx:8443/ -e CONFORMANCE_SERVER_HTTP=http://server:8080/ -e CONFORMANCE_TOKEN=$SECURITY_TOKEN -e CONFORMANCE_TOKEN_2=$SECURITY_TOKEN_2 -e CONFORMANCE_EXPIRED_TOKEN=$SECURITY_EXPIRED_TOKEN -e CONFORMANCE_TRACES_DIR=/conformance-suite/traces test --security-tests
   after_script:
     - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml logs --tail="all" server > $CI_PROJECT_DIR/server-log.txt
     - docker-compose -f $CI_PROJECT_DIR/docker-compose-localtest.yml down
@@ -1174,16 +1210,23 @@ security_test:
     apk add curl colordiff
     mkdir reference
     cd reference
-    for i in $*; do
+    found=0
+    for i in "$@"; do
       echo "Fetching master branch latest passed pipeline results for '$i'"
-      code=$(curl --header "JOB-TOKEN: $CI_JOB_TOKEN" --silent --show-error -L --retry 5 --retry-delay 5 --retry-connrefused -o $i.zip -w '%{http_code}' "$CI_API_V4_URL/projects/${CI_PROJECT_ID}/jobs/artifacts/master/download?job=$i") || code=000
+      # the job name goes through --data-urlencode as matrix job names contain spaces and brackets ('local_test: [selenium]')
+      code=$(curl --header "JOB-TOKEN: $CI_JOB_TOKEN" --silent --show-error -L --retry 5 --retry-delay 5 --retry-connrefused -G --data-urlencode "job=$i" -o "$i.zip" -w '%{http_code}' "$CI_API_V4_URL/projects/${CI_PROJECT_ID}/jobs/artifacts/master/download") || code=000
       case "$code" in
-        200) unzip $i.zip && rm $i.zip ;;
-        # no passed master run has artifacts for this job yet; exit 16 shows the job as a warning
-        404) echo "No master results for '$i' yet - nothing to compare against"; exit 16 ;;
+        200) unzip "$i.zip" && rm "$i.zip" && found=1 ;;
+        # a job name master's latest passed pipeline does not have is skipped
+        404) echo "No master results for '$i'"; rm -f "$i.zip" ;;
         *) echo "Failed to fetch master results for '$i' (HTTP $code)"; exit 1 ;;
       esac
     done
+    if [ $found -eq 0 ]; then
+      # no passed master run has artifacts for any of the job names yet; exit 16 shows the job as a warning
+      echo "No master results for any of '$*' yet - nothing to compare against"
+      exit 16
+    fi
     cd ..
     ./scripts/compare-results.py reference .
   }

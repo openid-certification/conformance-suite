@@ -62,6 +62,60 @@ java -jar target/fapi-test-suite.jar --spring.profiles.active=dev
 
 The app runs at `https://localhost.emobix.co.uk:8443` (regular) and `:8444` (mTLS).
 
+### Scripted browser engine
+
+The scripted browser that runs a test config's `"browser"` automation block (`BrowserControl` in
+`frontchannel/`) has two engines behind the `BrowserRunner` interface, selected per JVM with
+`-Dbrowser.engine=`. This and the `browser.playwright.*` settings below are ordinary Spring properties held by
+the `BrowserSettings` bean, so `-D`, `--browser.engine=...`, an environment variable or `application.properties`
+all work, and everything that needs a setting takes it from that bean:
+
+- `selenium` (default) — headless HtmlUnit via Selenium (`SeleniumBrowserRunner`)
+- `playwright` — a real Chromium/Firefox/WebKit via Playwright (`PlaywrightBrowserRunner`); tune with
+  `-Dbrowser.playwright.type=chromium|firefox|webkit`, `.headless`, `.slowMo`, `.extraHttpHeaders` (JSON),
+  `.traceEnabled=false|true|on-failure` and `.tracesDir`. `on-failure` keeps the trace of a scripted browser run
+  that itself failed (a command timed out, an element was missing, an unexpected url); it does not look at the
+  test's result, so a test that fails on a condition after a browser run that went through has no trace — use
+  `true` for that. There is one trace per scripted browser
+  visit, at `<tracesDir>/<testId>/<visit>.zip` (visits are numbered from 1 per test); `GET /api/log/{id}/traces`
+  lists them and `GET /api/log/{id}/traces/{visit}` downloads one (test owner or admin only, never public). They
+  open with `npx playwright show-trace`; they are deleted with their test plan, and there is no age-based cleanup, so
+  tracing is a debugging switch rather than something to leave on for a long-running instance. The browser binary is
+  downloaded into Playwright's cache at server startup (`PlaywrightBrowserInstaller`) if missing. All runners
+  of a JVM share one browser process (`PlaywrightBrowserServer`, Playwright's `launch-server` run from the
+  bundled driver; each runner connects and gets an isolated context) — `-Dbrowser.playwright.sharedBrowser=false`
+  makes every runner launch its own browser instead, which the runners also fall back to if the server fails.
+
+Playwright is opt-in and does not work out of the box: the jar leaves out Playwright's `driver-bundle` (a Node.js
+binary per platform, about 230 MB), so the engine needs a Node.js 20 or newer named by the `PLAYWRIGHT_NODEJS_PATH`
+environment variable, and on Linux the shared libraries the browser links against. The dev image
+(`server-dev/Dockerfile`, used by `docker-compose-localtest.yml` and CI) has both; the prebuilt image has neither,
+and `docker-compose-prebuilt-playwright.yml` is the overlay that adds them. Without a Node.js the first scripted
+browser run fails with Playwright's "Failed to find the bundled Node.js" error.
+
+Deployment boundary: Playwright's Chromium runs without its sandbox (Playwright's default) and loads the pages of
+the systems under test, and the shared browser server listens on loopback under a random path that is the only
+thing guarding it (the path is kept out of the log). Both are fine inside the suite's own container; don't run the
+Playwright engine in a JVM that shares a host or user account with anything it should be kept apart from.
+
+Both engines accept the same commands and log under the `WebRunner` source. The CI `local_test` job runs the
+local-provider plans once per engine; locally, `BROWSER_ENGINE=playwright docker-compose -f docker-compose-localtest.yml ...`
+does the same (add `BROWSER_TRACE=true` to get a trace of every scripted-browser run under `traces/`, not just failed
+ones; `run test --rerun 10:1` runs a single plan/module). CI sets `BROWSER_TRACE=false` for speed — flip it to
+`on-failure` in `.gitlab-ci.yml` when a failing scripted browser run needs a trace, or to `true` when the browser run
+goes through and the test fails afterwards. Playwright drives a real browser, so it also sees the
+transient pages HtmlUnit skips over (e.g. an AS's `response_mode=form_post` page); that is why the Playwright runner
+waits for a task's url to match rather than judging it at an instant. It takes a screenshot for the test log only
+when a run fails; a trace is the way to follow a run that went through.
+
+Two things differ from HtmlUnit on purpose and matter when writing a `"browser"` block. An optional task is skipped
+at once, without its 2 second wait for the url, when the page's address (query string and fragment left out) matches
+the `match` of a later task, so give later tasks a pattern that only their own page matches, not a host-wide one.
+And the Playwright runners of one test run one after another, each waiting up to 40 seconds for the earlier ones so
+that it starts with their cookies, where HtmlUnit runners overlap; the local-provider plans pass like this in CI,
+the plan families that only run against external servers have not been run with Playwright. `PLAYWRIGHT_NODEJS_PATH=$(which node) mvn test -Dtest=PlaywrightBrowserRunner_SmokeTest -Dplaywright.smoke=true` exercises the
+Playwright runner end-to-end against an in-process fake AS (opt-in because it needs a Node.js and the browser download).
+
 ### Dev loop (save-and-see)
 
 The `dev` profile activates `spring-boot-devtools` plus a source-tree static handler so edits under `src/main/resources/static/` reflect on the next browser load (LiveReload reloads the tab automatically; plain F5 also works), and Java edits trigger a fast classloader restart in ~5 seconds.

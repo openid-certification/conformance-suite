@@ -38,6 +38,7 @@
 		<htmlunit.version>5.10.0</htmlunit.version>
 		<selenium.version>4.55.0</selenium.version>
 		<selenium-htmlunit.version>4.55.0</selenium-htmlunit.version>
+		<playwright.version>1.65.1</playwright.version>
 	</properties>
 
 	<dependencies>
@@ -208,6 +209,24 @@
 			<groupId>org.seleniumhq.selenium</groupId>
 			<artifactId>htmlunit3-driver</artifactId>
 		</dependency>
+
+		<!-- Playwright: real browser engine (chromium/firefox/webkit) alternative to HtmlUnit for BrowserControl,
+		     selected at runtime with -Dbrowser.engine=playwright.
+		     driver-bundle is nothing but a Node.js binary per platform (about 230 MB) for Playwright's
+		     driver to run on. It is left out, so the engine needs a Node.js of its own, named by the
+		     PLAYWRIGHT_NODEJS_PATH environment variable; see "Scripted browser engine" in AGENTS.md. -->
+		<dependency>
+			<groupId>com.microsoft.playwright</groupId>
+			<artifactId>playwright</artifactId>
+			<version>${playwright.version}</version>
+			<exclusions>
+				<exclusion>
+					<groupId>com.microsoft.playwright</groupId>
+					<artifactId>driver-bundle</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+
 		<dependency>
 			<groupId>com.vdurmont</groupId>
 			<artifactId>semver4j</artifactId>
