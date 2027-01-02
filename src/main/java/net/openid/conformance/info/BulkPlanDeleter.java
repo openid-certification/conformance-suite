@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -228,8 +229,16 @@ public class BulkPlanDeleter {
 		return progress;
 	}
 
-	/** Asks the running job to stop; it does so at the end of the batch it is in. */
-	public void cancel() {
+	/**
+	 * Asks the running job to stop; it does so at the end of the batch it is in.
+	 *
+	 * @param admin the {@code sub} and {@code iss} of who asked, for the log
+	 */
+	public void cancel(Map<String, String> admin) {
+		if (progress.state() == State.RUNNING) {
+			logger.info("Bulk plan delete asked to stop by {}, after {} of {} plans",
+				admin, progress.plans(), progress.target());
+		}
 		cancelled = true;
 	}
 
@@ -241,10 +250,12 @@ public class BulkPlanDeleter {
 	 * @param search the quoted term the listing was searched for, or null
 	 * @param target the most plans to delete: what the caller confirmed, which is the count the
 	 *               selection matched capped by any limit they sent
+	 * @param admin  the {@code sub} and {@code iss} of who asked, for the log
 	 * @return the progress of the job just started
 	 * @throws IllegalStateException if a job is already running
 	 */
-	public synchronized Progress start(Criteria scope, PlanListFilter filter, String search, long target) {
+	public synchronized Progress start(Criteria scope, PlanListFilter filter, String search, long target,
+										Map<String, String> admin) {
 
 		if (inFlight != null && !inFlight.isDone()) {
 			throw new IllegalStateException("a bulk delete is already running");
@@ -256,7 +267,8 @@ public class BulkPlanDeleter {
 		// nothing in it varies between batches, so it is built once here and logged as the
 		// record of what this run was authorised to remove
 		Document selection = selection(scope, filter, search);
-		logger.info("Bulk plan delete starting: up to {} plans, selection {}", target, selection.toJson());
+		logger.info("Bulk plan delete started by {}: up to {} plans, selection {}",
+			admin, target, selection.toJson());
 
 		// the field is the "a job is already running" guard; it also survives an Error that
 		// would otherwise leave progress stuck at RUNNING

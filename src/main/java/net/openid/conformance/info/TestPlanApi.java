@@ -711,7 +711,8 @@ public class TestPlanApi implements DataUtils {
 		}
 
 		try {
-			return new ResponseEntity<>(bulkPlanDeleter.start(scope, filter, search, target), HttpStatus.ACCEPTED);
+			return new ResponseEntity<>(bulkPlanDeleter.start(scope, filter, search, target,
+				authenticationFacade.getPrincipal()), HttpStatus.ACCEPTED);
 		} catch (IllegalStateException e) {
 			return new ResponseEntity<>(Map.of("error", e.getMessage()), HttpStatus.CONFLICT);
 		}
@@ -746,7 +747,7 @@ public class TestPlanApi implements DataUtils {
 		if (!authenticationFacade.isAdmin()) {
 			return new ResponseEntity<>(HttpStatus.FORBIDDEN);
 		}
-		bulkPlanDeleter.cancel();
+		bulkPlanDeleter.cancel(authenticationFacade.getPrincipal());
 		return new ResponseEntity<>(bulkPlanDeleter.progress(), HttpStatus.OK);
 	}
 
