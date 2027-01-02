@@ -82,8 +82,9 @@ publish-image:
     - docker:dind
   variables:
     DOCKER_DRIVER: overlay2
-    # Override when triggering manually to publish a release tag (e.g. "5.1.0")
-    IMAGE_TAG: "latest"
+    # Every master commit moves :edge. A release tag publishes its own immutable tag and
+    # moves :latest, so :latest is always the most recent release.
+    IMAGE_TAG: "edge"
   rules:
     - if: $CI_COMMIT_TAG
       variables:
@@ -98,7 +99,8 @@ publish-image:
     # helper images referenced by digest so a mutated registry tag cannot be substituted
     - docker run --privileged --rm "$CI_REGISTRY_IMAGE/binfmt@$BINFMT_IMAGE_DIGEST" --install amd64,arm64
     - docker buildx create --use --driver-opt "image=$CI_REGISTRY_IMAGE/buildkit@$BUILDKIT_IMAGE_DIGEST"
-    - docker buildx build --platform linux/amd64,linux/arm64 --provenance=false -t "$CI_REGISTRY_IMAGE:$IMAGE_TAG" --push .
+    - image_labels
+    - docker buildx build --platform linux/amd64,linux/arm64 --provenance=false $IMAGE_LABELS --label "org.opencontainers.image.title=OpenID Foundation conformance suite" -t "$CI_REGISTRY_IMAGE:$IMAGE_TAG" --push .
     # When publishing from a git tag, also update :latest
     - |
       if [ -n "$CI_COMMIT_TAG" ]; then
@@ -113,7 +115,7 @@ publish-nginx-image:
     - docker:dind
   variables:
     DOCKER_DRIVER: overlay2
-    IMAGE_TAG: "latest"
+    IMAGE_TAG: "edge"
   rules:
     - if: $CI_COMMIT_TAG
       variables:
@@ -126,7 +128,8 @@ publish-nginx-image:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
     - docker run --privileged --rm "$CI_REGISTRY_IMAGE/binfmt@$BINFMT_IMAGE_DIGEST" --install amd64,arm64
     - docker buildx create --use --driver-opt "image=$CI_REGISTRY_IMAGE/buildkit@$BUILDKIT_IMAGE_DIGEST"
-    - docker buildx build --platform linux/amd64,linux/arm64 --provenance=false -t "$CI_REGISTRY_IMAGE/nginx:$IMAGE_TAG" --push nginx/
+    - image_labels
+    - docker buildx build --platform linux/amd64,linux/arm64 --provenance=false $IMAGE_LABELS --label "org.opencontainers.image.title=OpenID Foundation conformance suite HTTPS proxy" -t "$CI_REGISTRY_IMAGE/nginx:$IMAGE_TAG" --push nginx/
     - |
       if [ -n "$CI_COMMIT_TAG" ]; then
         docker buildx imagetools create -t "$CI_REGISTRY_IMAGE/nginx:latest" "$CI_REGISTRY_IMAGE/nginx:$IMAGE_TAG"
@@ -1176,6 +1179,17 @@ security_test:
       if [ -z "$DOCKER_HOST" -a "$KUBERNETES_PORT" ]; then
         export DOCKER_HOST='tcp://localhost:2375'
       fi
+    fi
+  }
+
+  # OCI labels, so that whoever holds :latest or :edge can tell which release and commit it is
+  function image_labels() {
+    IMAGE_LABELS="--label org.opencontainers.image.source=$CI_PROJECT_URL"
+    IMAGE_LABELS="$IMAGE_LABELS --label org.opencontainers.image.revision=$CI_COMMIT_SHA"
+    IMAGE_LABELS="$IMAGE_LABELS --label org.opencontainers.image.created=$CI_JOB_STARTED_AT"
+    IMAGE_LABELS="$IMAGE_LABELS --label org.opencontainers.image.licenses=MIT"
+    if [ -n "$CI_COMMIT_TAG" ]; then
+      IMAGE_LABELS="$IMAGE_LABELS --label org.opencontainers.image.version=${CI_COMMIT_TAG#release-v}"
     fi
   }
 
