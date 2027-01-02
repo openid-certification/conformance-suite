@@ -161,6 +161,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.view.RedirectView;
 
 import java.time.Instant;
+import java.util.function.Supplier;
 
 
 @VariantParameters({
@@ -472,8 +473,19 @@ public abstract class AbstractOIDCCClientTest extends AbstractTestModule {
 	@Override
 	public Object handleHttpMtls(String path, HttpServletRequest req, HttpServletResponse res, HttpSession session, JsonObject requestParts) {
 
-		setStatus(Status.RUNNING);
+		if (!setStatusRunningUnlessFinished()) {
+			return handleRequestAfterFinish(path, () -> handleIncomingMtlsRequest(path, requestParts));
+		}
 
+		Object responseObject = handleIncomingMtlsRequest(path, requestParts);
+
+		if (!finishTestIfAllRequestsAreReceived()) {
+			setStatus(Status.WAITING);
+		}
+		return responseObject;
+	}
+
+	private Object handleIncomingMtlsRequest(String path, JsonObject requestParts) {
 		String requestId = "incoming_request_" + RandomStringUtils.secure().nextAlphanumeric(37);
 
 		env.putObject(requestId, requestParts);
@@ -484,16 +496,11 @@ public abstract class AbstractOIDCCClientTest extends AbstractTestModule {
 
 		call(exec().unmapKey("client_request"));
 
-		Object responseObject = null;
 		if (path.equals("token")) {
-			responseObject = handleTokenEndpointRequest(requestId);
+			return handleTokenEndpointRequest(requestId);
 		} else {
-			responseObject = reportUnexpectedHttpRequest(path, env.getObject(requestId));
+			return reportUnexpectedHttpRequest(path, env.getObject(requestId));
 		}
-		if (!finishTestIfAllRequestsAreReceived()) {
-			setStatus(Status.WAITING);
-		}
-		return responseObject;
 	}
 
 	/**
@@ -509,7 +516,7 @@ public abstract class AbstractOIDCCClientTest extends AbstractTestModule {
 	public Object handleHttp(String path, HttpServletRequest req, HttpServletResponse servletResponse, HttpSession session, JsonObject requestParts) {
 
 		if (!setStatusRunningUnlessFinished()) {
-			return handleHttpAfterFinish(path, servletResponse, requestParts);
+			return handleRequestAfterFinish(path, () -> handleIncomingRequest(path, servletResponse, requestParts));
 		}
 
 		Object responseObject = handleIncomingRequest(path, servletResponse, requestParts);
@@ -543,12 +550,12 @@ public abstract class AbstractOIDCCClientTest extends AbstractTestModule {
 	 * keys, or jwks after a signed userinfo response. Those requests are answered and checked as usual, under the
 	 * test's lock, so a failed check still fails the test, but the finished test isn't moved back to running.
 	 */
-	protected Object handleHttpAfterFinish(String path, HttpServletResponse servletResponse, JsonObject requestParts) {
+	protected Object handleRequestAfterFinish(String path, Supplier<Object> requestHandler) {
 		acquireLock();
 		try {
 			eventLog.log(getName(), args("msg", "Received a request after the test finished; it is answered and checked, and the test stays finished",
 				"path", path));
-			return handleIncomingRequest(path, servletResponse, requestParts);
+			return requestHandler.get();
 		} finally {
 			clearLockIfHeld();
 		}
@@ -1401,7 +1408,17 @@ public abstract class AbstractOIDCCClientTest extends AbstractTestModule {
 	 * @return
 	 */
 	public Object handleWebfingerRequest(String requestedTestName, String resourcePrefix, String resource, JsonObject requestParts) {
-		setStatus(Status.RUNNING);
+		if (!setStatusRunningUnlessFinished()) {
+			return handleRequestAfterFinish(".well-known/webfinger",
+				() -> createWebfingerResponse(requestedTestName, resourcePrefix, resource, requestParts));
+		}
+
+		Object response = createWebfingerResponse(requestedTestName, resourcePrefix, resource, requestParts);
+		setStatus(Status.WAITING);
+		return response;
+	}
+
+	private Object createWebfingerResponse(String requestedTestName, String resourcePrefix, String resource, JsonObject requestParts) {
 		call(exec().startBlock("Webfinger Request"));
 		//this should not happen but just in case
 		if(!this.getName().equals(requestedTestName)) {
@@ -1414,7 +1431,6 @@ public abstract class AbstractOIDCCClientTest extends AbstractTestModule {
 		env.putString("incoming_webfinger_resource", resource);
 		callAndStopOnFailure(CreateWebfingerResponse.class, "OIDCD-2");
 		call(exec().endBlock());
-		setStatus(Status.WAITING);
 		return env.getObject("webfinger_response");
 	}
 }
