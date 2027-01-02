@@ -78,7 +78,7 @@ frontend_e2e_test:
 # frontend_lint: runs the same `npm run test:ci` chain contributors run locally
 # (format:check + lint + test:unit + type-check + lint:jsdoc + lint:icons +
 # lint:lit-analyzer + codegen:check). Parallel to `build` (needs: []);
-# conceptually a peer of `check-trailing-whitespace` in the build stage.
+# conceptually a peer of `fast-checks` in the build stage.
 #
 # test:unit (vitest --project=unit) is included here specifically because no
 # other job runs it — frontend_e2e_test only runs the Storybook/Playwright
