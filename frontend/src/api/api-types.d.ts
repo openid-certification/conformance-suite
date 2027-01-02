@@ -116,7 +116,7 @@ export interface paths {
      * Delete every plan a filtered listing shows, and their tests and logs (admin only)
      * @description Takes exactly the parameters `GET /api/plan` takes and deletes what that listing would show, so the way to see what this will do is to list it first. Deleting millions of documents is far too long for a request, so the work runs in the background: this returns 202 and `GET /api/plan/delete-status` reports progress.
      *
-     *     Two kinds of plan are never deleted, whatever is asked for: one a certification package has been downloaded for (`immutable`), and one that has been published, since a link to it may be in circulation. They are left out of the count as well as of the deleting.
+     *     A plan a certification package has been downloaded for (`immutable`) is never deleted, whatever is asked for. One that has been published is kept as well, since a link to it may be in circulation, unless `includePublished` is sent. Plans that are kept are left out of the count as well as of the deleting.
      *
      *     Refused unless at least one filter is present - there is no way to ask this to delete everything - and unless `confirm` is the number of plans it is about to delete, so that a listing that has changed since it was looked at stops the request rather than deleting something else.
      */
@@ -711,7 +711,7 @@ export interface paths {
     };
     /**
      * How many plans a bulk delete would remove, without removing any (admin only)
-     * @description Takes the same parameters as `DELETE /api/plan` and answers what it would do: how many plans the listing shows, how many of those may be deleted, how many are kept because they are immutable or published, and the number to send back as `confirm`.
+     * @description Takes the same parameters as `DELETE /api/plan` and answers what it would do: how many plans the listing shows, how many of those may be deleted, how many are kept because they are immutable or published, how many `includePublished` accounts for (`published`), and the number to send back as `confirm`.
      */
     get: operations["previewBulkPlanDelete"];
     put?: never;
@@ -1941,6 +1941,8 @@ export interface operations {
         limit?: number;
         /** @description The number of plans this will delete, as a check that it is what was seen */
         confirm?: number;
+        /** @description Also delete published plans, which breaks any public link to them. Only accepted together with `owner` and `owner_iss` */
+        includePublished?: boolean;
       };
       header?: never;
       path?: never;
@@ -1957,7 +1959,7 @@ export interface operations {
           "application/json": Record<string, never>;
         };
       };
-      /** @description No filter was sent, a parameter could not be used, or `confirm` is not what would be deleted */
+      /** @description No filter was sent, a parameter could not be used, `includePublished` was sent without an owner, or `confirm` is not what would be deleted */
       400: {
         headers: {
           [name: string]: unknown;
@@ -3300,6 +3302,8 @@ export interface operations {
       query?: {
         /** @description Delete at most this many plans, oldest first */
         limit?: number;
+        /** @description Also delete published plans, which breaks any public link to them. Only accepted together with `owner` and `owner_iss` */
+        includePublished?: boolean;
       };
       header?: never;
       path?: never;

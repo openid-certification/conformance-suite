@@ -17,20 +17,20 @@ class BulkPlanDeleter_UnitTest {
 
 	private static final PlanListFilter NO_FILTER = new PlanListFilter(null, Map.of(), null, null, null, null);
 
-	/** The two rules that hold whatever was asked for. */
+	/** What is kept unless published plans are asked for. */
 	private static final Document KEEP =
 		new Document("immutable", new Document("$ne", true)).append("publish", null);
 
 	@Test
-	void aCertifiedOrPublishedPlanIsNeverSelected() {
-		assertThat(BulkPlanDeleter.selection(null, NO_FILTER, null)).isEqualTo(KEEP);
+	void aCertifiedOrPublishedPlanIsNotSelectedByDefault() {
+		assertThat(BulkPlanDeleter.selection(null, NO_FILTER, null, false)).isEqualTo(KEEP);
 	}
 
 	@Test
-	void thePlansAskedForAreSelectedAsWellAsTheOnesNeverDeleted() {
+	void thePlansAskedForAreSelectedMinusTheOnesKept() {
 		PlanListFilter filter = new PlanListFilter(null, Map.of(), null, null, "2025-01-01", "2026-01-01");
 
-		assertThat(BulkPlanDeleter.selection(null, filter, null)).isEqualTo(new Document("$and", List.of(
+		assertThat(BulkPlanDeleter.selection(null, filter, null, false)).isEqualTo(new Document("$and", List.of(
 			new Document("started", new Document("$gte", "2025-01-01").append("$lt", "2026-01-01")),
 			KEEP)));
 	}
@@ -39,7 +39,7 @@ class BulkPlanDeleter_UnitTest {
 	void whatTheCallerMaySeeIsSelectedTooAndCannotBeWidenedByTheFilter() {
 		Criteria scope = Criteria.where("owner.sub").is("developer");
 
-		assertThat(BulkPlanDeleter.selection(scope, NO_FILTER, null)).isEqualTo(new Document("$and", List.of(
+		assertThat(BulkPlanDeleter.selection(scope, NO_FILTER, null, false)).isEqualTo(new Document("$and", List.of(
 			new Document("owner.sub", "developer"),
 			KEEP)));
 	}
@@ -50,9 +50,18 @@ class BulkPlanDeleter_UnitTest {
 		// because both clauses are kept and no plan can satisfy them at once
 		PlanListFilter filter = new PlanListFilter(null, Map.of(), null, true, null, null);
 
-		assertThat(BulkPlanDeleter.selection(null, filter, null)).isEqualTo(new Document("$and", List.of(
+		assertThat(BulkPlanDeleter.selection(null, filter, null, false)).isEqualTo(new Document("$and", List.of(
 			new Document("immutable", true),
 			KEEP)));
+	}
+
+	@Test
+	void includingPublishedPlansStillNeverSelectsACertifiedOne() {
+		Criteria scope = Criteria.where("owner.sub").is("developer");
+
+		assertThat(BulkPlanDeleter.selection(scope, NO_FILTER, null, true)).isEqualTo(new Document("$and", List.of(
+			new Document("owner.sub", "developer"),
+			new Document("immutable", new Document("$ne", true)))));
 	}
 
 	@Test
@@ -83,7 +92,7 @@ class BulkPlanDeleter_UnitTest {
 	void aSearchedListingDeletesWhatThatSearchFound() {
 		// the term arrives already quoted, exactly as PaginationRequest.searchTerm hands it to
 		// the listing, so a delete searches for the same phrase the listing searched for
-		Document selection = BulkPlanDeleter.selection(null, NO_FILTER, "\"ciba\"");
+		Document selection = BulkPlanDeleter.selection(null, NO_FILTER, "\"ciba\"", false);
 
 		assertThat(selection).isEqualTo(new Document("$and", List.of(
 			new Document("$text", new Document("$search", "\"ciba\"")),
@@ -92,6 +101,6 @@ class BulkPlanDeleter_UnitTest {
 
 	@Test
 	void notSearchingForAnythingLeavesTheSelectionAlone() {
-		assertThat(BulkPlanDeleter.selection(null, NO_FILTER, null)).isEqualTo(KEEP);
+		assertThat(BulkPlanDeleter.selection(null, NO_FILTER, null, false)).isEqualTo(KEEP);
 	}
 }

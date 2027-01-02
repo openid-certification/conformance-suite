@@ -1032,6 +1032,11 @@ def run_tests():
                                  params={"owner": "nobody", "confirm": "0"})
     runner.check_status("Unauth: bulk plan delete rejected", resp, 401)
 
+    resp = noauth_client.request("DELETE", f"{base_url}api/plan",
+                                 params={"owner": "nobody", "owner_iss": "https://accounts.google.com",
+                                         "includePublished": "true", "confirm": "0"})
+    runner.check_status("Unauth: bulk delete of published plans rejected", resp, 401)
+
     resp = noauth_client.get(f"{base_url}api/plan/delete-preview", params={"owner": "nobody"})
     runner.check_status("Unauth: bulk delete preview rejected", resp, 401)
 
@@ -1050,7 +1055,8 @@ def run_tests():
     # The 401s above therefore do not prove these are unreachable; these do.
     resp = noauth_client.get(f"{base_url}api/plan/delete-preview",
                              params={"public": "true", "owner": "nobody",
-                                     "owner_iss": "https://accounts.google.com"})
+                                     "owner_iss": "https://accounts.google.com",
+                                     "includePublished": "true"})
     runner.check_status("Unauth: bulk delete preview rejected as a public request too", resp, 403)
 
     resp = noauth_client.get(f"{base_url}api/plan/delete-status", params={"public": "true"})
@@ -1930,12 +1936,19 @@ def run_tests():
     bulk_owner = {"owner": user_info.get("sub", "nobody"),
                   "owner_iss": user_info.get("iss", "https://accounts.google.com")}
     bulk_params = {**bulk_owner, "confirm": "0"}
+    published_params = {**bulk_params, "includePublished": "true"}
 
     resp = owner_client.request("DELETE", f"{base_url}api/plan", params=bulk_params)
     runner.check_status("Bulk delete: token user cannot delete plans in bulk", resp, 403)
 
+    resp = owner_client.request("DELETE", f"{base_url}api/plan", params=published_params)
+    runner.check_status("Bulk delete: token user cannot include published plans", resp, 403)
+
     resp = owner_client.get(f"{base_url}api/plan/delete-preview", params=bulk_owner)
     runner.check_status("Bulk delete: token user cannot preview a bulk delete", resp, 403)
+
+    resp = owner_client.get(f"{base_url}api/plan/delete-preview", params=published_params)
+    runner.check_status("Bulk delete: token user cannot preview including published plans", resp, 403)
 
     resp = owner_client.get(f"{base_url}api/plan/filter-options")
     runner.check_status("Filter options: readable by any authenticated user", resp, 200)
@@ -1950,11 +1963,15 @@ def run_tests():
     bulk_pl_client = authenticate_private_link(base_url, plan_jwt, verify_ssl)
     resp = bulk_pl_client.request("DELETE", f"{base_url}api/plan", params=bulk_params)
     runner.check_status("Bulk delete: private link user cannot delete plans in bulk", resp, 403)
+    resp = bulk_pl_client.request("DELETE", f"{base_url}api/plan", params=published_params)
+    runner.check_status("Bulk delete: private link user cannot include published plans", resp, 403)
     bulk_pl_client.close()
 
-    # none of that deleted anything
+    # none of that deleted anything; plan_id is published, so it is one includePublished reaches
     resp = owner_client.get(f"{base_url}api/plan/{plan_id}")
-    runner.check_status("Bulk delete: the plan is still there after every denial", resp, 200)
+    runner.check("Bulk delete: the published plan is still there after every denial",
+                 resp.status_code == 200 and resp.json().get("publish") == "everything",
+                 f"HTTP {resp.status_code}")
 
     # half an account is refused rather than half applied, on the listing and the delete
     # alike: a bare sub would mean "everyone with that sub, whoever logged them in"

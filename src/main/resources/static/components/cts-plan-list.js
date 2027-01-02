@@ -103,6 +103,16 @@ const STYLE_TEXT = css`
   .cts-plan-list-bulk-limit input {
     width: 7ch;
   }
+  .cts-plan-list-bulk-published {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+  .cts-plan-list-bulk-published + cts-alert {
+    display: block;
+    margin-bottom: var(--space-3);
+  }
   .cts-plan-list-toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -595,6 +605,7 @@ class CtsPlanList extends LitElement {
     _selectedPlanId: { state: true },
     _bulkPreview: { state: true },
     _bulkLimit: { state: true },
+    _bulkIncludePublished: { state: true },
     _bulkProgress: { state: true },
     _bulkError: { state: true },
     _bulkBusy: { state: true },
@@ -627,8 +638,12 @@ class CtsPlanList extends LitElement {
     this._visibleCount = PAGE_SIZE;
     this._selectedConfig = null;
     this._selectedPlanId = "";
-    /** @type {{listed: number, deletable: number, kept: number, target: number}|null} */
+    /** @type {{listed: number, deletable: number, kept: number, published: number, target: number}|null} */
     this._bulkPreview = null;
+    // Which preview request is the latest. Non-reactive: an answer to an earlier one counted
+    // with a different choice about published plans, so it must not replace the later answer
+    this._bulkPreviewSeq = 0;
+    this._bulkIncludePublished = false;
     // A limit by default, because the first thing anyone should do with this is
     // delete a small batch and look at the result
     this._bulkLimit = "100";
@@ -855,7 +870,7 @@ class CtsPlanList extends LitElement {
   /**
    * The parameters that say WHICH plans a bulk delete is about: the same ones
    * the listing itself was fetched with, so what is deleted is what is on
-   * screen, plus the limit.
+   * screen, plus the limit and whether published plans go too.
    * @returns {URLSearchParams} Those parameters.
    */
   _bulkParams() {
@@ -863,6 +878,7 @@ class CtsPlanList extends LitElement {
     const params = toParams(this.filters);
     const limit = Number.parseInt(this._bulkLimit, 10);
     if (Number.isFinite(limit) && limit > 0) params.set("limit", String(limit));
+    if (this._bulkIncludePublished) params.set("includePublished", "true");
     return params;
   }
 
@@ -875,6 +891,7 @@ class CtsPlanList extends LitElement {
     this._bulkError = null;
     this._bulkProgress = null;
     this._bulkPreview = null;
+    this._bulkIncludePublished = false;
     this._bulkBusy = true;
     this._bulkBusyLabel = COUNTING;
     await this.updateComplete;
@@ -891,19 +908,33 @@ class CtsPlanList extends LitElement {
 
   /** @returns {Promise<void>} When the count is in, or the error is shown. */
   async _loadBulkPreview() {
+    const seq = ++this._bulkPreviewSeq;
     this._bulkBusy = true;
     this._bulkBusyLabel = COUNTING;
     this._bulkError = null;
     try {
       const response = await fetch(`/api/plan/delete-preview?${this._bulkParams()}`);
       if (!response.ok) throw new Error(await bulkFailureMessage(response));
-      this._bulkPreview = await response.json();
+      const preview = await response.json();
+      if (seq === this._bulkPreviewSeq) this._bulkPreview = preview;
     } catch (err) {
+      if (seq !== this._bulkPreviewSeq) return;
       this._bulkPreview = null;
       this._bulkError = err instanceof Error ? err.message : String(err);
     } finally {
-      this._bulkBusy = false;
+      if (seq === this._bulkPreviewSeq) this._bulkBusy = false;
     }
+  }
+
+  /**
+   * Count again with the new choice: it changes what is deletable, and so the
+   * number to confirm.
+   * @param {Event} event - The change event from the published-plans checkbox.
+   * @returns {void}
+   */
+  _handleBulkIncludePublishedChange(event) {
+    this._bulkIncludePublished = /** @type {HTMLInputElement} */ (event.target).checked;
+    this._loadBulkPreview();
   }
 
   /**
@@ -1640,6 +1671,7 @@ class CtsPlanList extends LitElement {
                 />
                 <span>plans, oldest first. Leave empty for all of them.</span>
               </label>
+              ${this._renderBulkIncludePublished()}
               ${this._bulkBusy && !this._bulkError
                 ? html`<p data-testid="plan-bulk-delete-counting">
                     <cts-spinner size="sm" label=${this._bulkBusyLabel}></cts-spinner>
@@ -1651,8 +1683,8 @@ class CtsPlanList extends LitElement {
                     ${preview.listed.toLocaleString()} plans match.
                     <strong>${this._bulkTarget().toLocaleString()} will be deleted.</strong>
                     ${preview.kept > 0
-                      ? html`${preview.kept.toLocaleString()} are kept because they are immutable or
-                        published.`
+                      ? html`${preview.kept.toLocaleString()} are kept because they are
+                        ${this._bulkKeptReason(preview)}.`
                       : nothing}
                   </p>`
                 : nothing}
@@ -1668,6 +1700,47 @@ class CtsPlanList extends LitElement {
               ></cts-button>
             `}
       </cts-modal>
+    `;
+  }
+
+  /**
+   * Why the plans a delete leaves alone are kept, with how many of each when
+   * there are both kinds.
+   * @param {{kept: number, published: number}} preview - What the server counted.
+   * @returns {string} The reason, to follow "because they are".
+   */
+  _bulkKeptReason(preview) {
+    const published = this._bulkIncludePublished ? 0 : preview.published;
+    const immutable = preview.kept - published;
+    if (immutable === 0) return "published";
+    if (published === 0) return "immutable";
+    return `immutable (${immutable.toLocaleString()}) or published (${published.toLocaleString()})`;
+  }
+
+  /**
+   * The choice to delete published plans too. Offered only when there are some
+   * and the listing is narrowed to one owner, which the server insists on.
+   * @returns {unknown} The checkbox, and the warning once it is ticked.
+   */
+  _renderBulkIncludePublished() {
+    const published = this._bulkPreview?.published ?? 0;
+    if (published === 0 || !this.filters?.owner) return nothing;
+    return html`
+      <label class="cts-plan-list-bulk-published">
+        <input
+          type="checkbox"
+          data-testid="plan-bulk-delete-include-published"
+          .checked=${this._bulkIncludePublished}
+          ?disabled=${this._bulkBusy}
+          @change=${this._handleBulkIncludePublishedChange}
+        />
+        <span>Also delete ${published.toLocaleString()} published plans</span>
+      </label>
+      ${this._bulkIncludePublished
+        ? html`<cts-alert variant="warning" data-testid="plan-bulk-delete-published-warning"
+            >Public links to the published plans that are deleted will stop working.</cts-alert
+          >`
+        : nothing}
     `;
   }
 

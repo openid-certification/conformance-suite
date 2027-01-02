@@ -1205,6 +1205,62 @@ export const FilteredByChips = {
 };
 
 /**
+ * The bulk-delete dialog for one owner whose plans are mostly published, with the choice to
+ * delete those too taken: the count to confirm follows it, and the dialog warns about links.
+ */
+export const BulkDeleteIncludingPublished = {
+  parameters: {
+    msw: {
+      handlers: [
+        http.get("/api/plan", () => HttpResponse.json(MOCK_PLAN_LIST)),
+        http.get("/api/plan/delete-preview", ({ request }) =>
+          HttpResponse.json(
+            new URL(request.url).searchParams.get("includePublished") === "true"
+              ? { listed: 42, deletable: 41, kept: 1, published: 40, target: 41 }
+              : { listed: 42, deletable: 1, kept: 41, published: 40, target: 1 },
+          ),
+        ),
+        neverResolvingStatus,
+      ],
+    },
+  },
+  render: () =>
+    html`<cts-plan-list
+      is-admin
+      .filters=${{ ...emptyFilter(), owner: "12345", owner_iss: "https://accounts.google.com" }}
+    ></cts-plan-list>`,
+  async play({ canvasElement, step }) {
+    await waitForPlansToLoad(canvasElement);
+    /** @returns {string} What the dialog says will happen. */
+    const counts = () =>
+      (
+        canvasElement.querySelector('[data-testid="plan-bulk-delete-counts"]')?.textContent ?? ""
+      ).replace(/\s+/g, " ");
+    /** @returns {HTMLInputElement} The published-plans checkbox. */
+    const include = () =>
+      /** @type {HTMLInputElement} */ (
+        canvasElement.querySelector('[data-testid="plan-bulk-delete-include-published"]')
+      );
+
+    await step("published plans are kept until they are asked for", async () => {
+      await userEvent.click(
+        innerButton(canvasElement.querySelector('[data-testid="plan-bulk-delete"]')),
+      );
+      await waitFor(() => expect(counts()).toContain("1 will be deleted"));
+      expect(include().checked).toBe(false);
+    });
+
+    await step("asking for them counts again and warns", async () => {
+      await userEvent.click(include());
+      await waitFor(() => expect(counts()).toContain("41 will be deleted"));
+      expect(
+        canvasElement.querySelector('[data-testid="plan-bulk-delete-published-warning"]'),
+      ).toBeTruthy();
+    });
+  },
+};
+
+/**
  * Two filter changes in a row, answered out of order. The first request is
  * slow and the second overtakes it, so the listing must show the SECOND
  * answer — and go on showing it when the first finally lands. Without a

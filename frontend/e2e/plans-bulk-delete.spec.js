@@ -28,6 +28,7 @@ const FILTERED_URL =
   "&owner_iss=https%3A%2F%2Faccounts.google.com&to=2025-08-17";
 const DELETE_BUTTON = "[data-testid='plan-bulk-delete']";
 const CONFIRM_BUTTON = "[data-testid='plan-bulk-delete-confirm']";
+const INCLUDE_PUBLISHED = "[data-testid='plan-bulk-delete-include-published']";
 const SERVER_SEARCH = "[data-testid='plan-bulk-delete-server-search']";
 
 /**
@@ -97,7 +98,13 @@ test.describe("plans.html — bulk delete", () => {
     await setupCommonRoutes(page, { user: MOCK_ADMIN_USER });
     await setupPlanStatusRoute(page, MOCK_PLAN_LIST, MOCK_PLAN_INFO);
     await mockPlanRoute(page);
-    await mockPreview(page, { listed: 348585, deletable: 348583, kept: 2, target: 100 });
+    await mockPreview(page, {
+      listed: 348585,
+      deletable: 348583,
+      kept: 2,
+      published: 0,
+      target: 100,
+    });
 
     /** @type {Array<string>} */
     const deleteUrls = [];
@@ -146,7 +153,9 @@ test.describe("plans.html — bulk delete", () => {
     const counts = page.locator("[data-testid='plan-bulk-delete-counts']");
     await expect(counts).toContainText("348,585 plans match");
     await expect(counts).toContainText("100 will be deleted");
-    await expect(counts).toContainText("2 are kept");
+    await expect(counts).toContainText("2 are kept because they are immutable.");
+    // none of what is kept is published, so there is nothing to offer
+    await expect(page.locator(INCLUDE_PUBLISHED)).toHaveCount(0);
     await expect(page.locator(CONFIRM_BUTTON)).toContainText("Delete 100 plans");
 
     await page.locator(CONFIRM_BUTTON).click();
@@ -194,7 +203,7 @@ test.describe("plans.html — bulk delete", () => {
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ listed: 12, deletable: 12, kept: 0, target: 12 }),
+        body: JSON.stringify({ listed: 12, deletable: 12, kept: 0, published: 0, target: 12 }),
       });
     });
 
@@ -245,7 +254,7 @@ test.describe("plans.html — bulk delete", () => {
     await setupCommonRoutes(page, { user: MOCK_ADMIN_USER });
     await setupPlanStatusRoute(page, MOCK_PLAN_LIST, MOCK_PLAN_INFO);
     await mockPlanRoute(page);
-    await mockPreview(page, { listed: 10, deletable: 10, kept: 0, target: 10 });
+    await mockPreview(page, { listed: 10, deletable: 10, kept: 0, published: 0, target: 10 });
 
     await page.route("**/api/plan?*", (route) => {
       if (route.request().method() !== "DELETE") return route.fallback();
@@ -269,7 +278,7 @@ test.describe("plans.html — bulk delete", () => {
     await setupCommonRoutes(page, { user: MOCK_ADMIN_USER });
     await setupPlanStatusRoute(page, MOCK_PLAN_LIST, MOCK_PLAN_INFO);
     await mockPlanRoute(page);
-    await mockPreview(page, { listed: 32, deletable: 0, kept: 32, target: 0 });
+    await mockPreview(page, { listed: 32, deletable: 0, kept: 32, published: 0, target: 0 });
 
     await page.goto(FILTERED_URL);
     await page.locator(DELETE_BUTTON).click();
@@ -280,6 +289,85 @@ test.describe("plans.html — bulk delete", () => {
     // cts-button forwards the host's `disabled` to the inner native button,
     // which is what :disabled (and so toBeDisabled) reads
     await expect(page.locator(`${CONFIRM_BUTTON} button`)).toBeDisabled();
+  });
+
+  test("published plans go only once asked for, and the count follows the choice", async ({
+    page,
+  }) => {
+    await setupCommonRoutes(page, { user: MOCK_ADMIN_USER });
+    await setupPlanStatusRoute(page, MOCK_PLAN_LIST, MOCK_PLAN_INFO);
+    await mockPlanRoute(page);
+    await page.route("**/api/plan/delete-preview*", (route) => {
+      const included =
+        new URL(route.request().url()).searchParams.get("includePublished") === "true";
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(
+          included
+            ? { listed: 42, deletable: 40, kept: 2, published: 40, target: 40 }
+            : { listed: 42, deletable: 0, kept: 42, published: 40, target: 0 },
+        ),
+      });
+    });
+    /** @type {Array<string>} */
+    const deleteUrls = [];
+    await page.route("**/api/plan?*", (route) => {
+      if (route.request().method() !== "DELETE") return route.fallback();
+      deleteUrls.push(route.request().url());
+      return route.fulfill({
+        status: 409,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "a bulk delete is already running" }),
+      });
+    });
+
+    await page.goto(FILTERED_URL);
+    await page.locator(DELETE_BUTTON).click();
+
+    const counts = page.locator("[data-testid='plan-bulk-delete-counts']");
+    const warning = page.locator("[data-testid='plan-bulk-delete-published-warning']");
+    const include = page.getByLabel("Also delete 40 published plans");
+    await expect(counts).toContainText(
+      "42 are kept because they are immutable (2) or published (40)",
+    );
+    await expect(include).not.toBeChecked();
+    await expect(warning).toHaveCount(0);
+    await expect(page.locator(`${CONFIRM_BUTTON} button`)).toBeDisabled();
+
+    await include.check();
+    await expect(warning).toContainText("will stop working");
+    await expect(counts).toContainText("40 will be deleted");
+    await expect(counts).toContainText("2 are kept because they are immutable.");
+
+    await page.locator(CONFIRM_BUTTON).click();
+    await expect.poll(() => deleteUrls.length).toBe(1);
+    const sent = new URL(deleteUrls[0]).searchParams;
+    expect(sent.get("includePublished")).toBe("true");
+    expect(sent.get("confirm")).toBe("40");
+
+    // the choice is made for one delete: opening the dialog again starts without it
+    await page.keyboard.press("Escape");
+    await expect(include).toBeHidden();
+    await page.locator(DELETE_BUTTON).click();
+    await expect(include).toBeVisible();
+    await expect(include).not.toBeChecked();
+    await expect(counts).toContainText("0 will be deleted");
+  });
+
+  test("published plans are not offered when the listing is not one owner's", async ({ page }) => {
+    await setupCommonRoutes(page, { user: MOCK_ADMIN_USER });
+    await setupPlanStatusRoute(page, MOCK_PLAN_LIST, MOCK_PLAN_INFO);
+    await mockPlanRoute(page);
+    await mockPreview(page, { listed: 42, deletable: 2, kept: 40, published: 40, target: 2 });
+
+    await page.goto("/plans.html?to=2025-08-17");
+    await page.locator(DELETE_BUTTON).click();
+
+    await expect(page.locator("[data-testid='plan-bulk-delete-counts']")).toContainText(
+      "40 are kept because they are published.",
+    );
+    await expect(page.locator(INCLUDE_PUBLISHED)).toHaveCount(0);
   });
 
   test("is refused while a search is narrowing what is on screen", async ({ page }) => {
@@ -316,7 +404,7 @@ test.describe("plans.html — bulk delete", () => {
         body: JSON.stringify(MOCK_PLAN_LIST),
       });
     });
-    await mockPreview(page, { listed: 3, deletable: 3, kept: 0, target: 3 });
+    await mockPreview(page, { listed: 3, deletable: 3, kept: 0, published: 0, target: 3 });
 
     await page.goto(FILTERED_URL);
     await page.locator("input[type='search']").fill("ciba");

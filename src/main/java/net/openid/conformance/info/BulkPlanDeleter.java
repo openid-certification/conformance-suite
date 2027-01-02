@@ -32,9 +32,9 @@ import java.util.concurrent.Future;
  * <p>What is deleted is decided by {@link DBTestPlanService#listingQuery}, the same seam
  * {@code GET /api/plan} lists through, so that what an admin sees before deleting is what is
  * deleted - there is no second definition of "which plans does this mean" to drift from the
- * first. Two rules live here rather than in the query, and hold whatever was asked for:
- * a plan a certification package was downloaded for is never deleted, and neither is a
- * published one.
+ * first. Two rules live here rather than in the query: a plan a certification package was
+ * downloaded for is never deleted, whatever was asked for, and a published one is deleted only
+ * when the caller asks for published plans to be included.
  *
  * <p>Those two rules are checked when a batch is selected, not again when it is removed, so a
  * certification download or a publish landing in the seconds a batch takes to process is
@@ -137,11 +137,12 @@ public class BulkPlanDeleter {
 
 	/**
 	 * The plans a bulk delete would remove: the ones the listing would show, minus the ones that
-	 * are never deleted whatever was asked for.
+	 * are kept.
 	 *
 	 * <p>An immutable plan is one a certification package has been downloaded for, which
-	 * {@code DELETE /api/plan/{id}} refuses with a 405 as well. A published plan is kept because
-	 * a link to it may be in circulation; {@code publish} is free text - values such as
+	 * {@code DELETE /api/plan/{id}} refuses with a 405 as well; it is kept whatever was asked for.
+	 * A published plan is kept unless {@code includePublished}, because a link to it may be in
+	 * circulation; {@code publish} is free text - values such as
 	 * {@code "no"} and {@code "d"} exist in production - so <b>anything</b> non-null counts as
 	 * published rather than only the values the suite writes, which errs towards keeping a plan.
 	 *
@@ -150,24 +151,30 @@ public class BulkPlanDeleter {
 	 * @param search the term the listing was searched for, quoted as
 	 *               {@link net.openid.conformance.pagination.PaginationRequest#searchTerm}
 	 *               returns it, or null
+	 * @param includePublished whether published plans may be deleted too
 	 * @return the query document, which is also what the count is taken with
 	 */
-	static Document selection(Criteria scope, PlanListFilter filter, String search) {
-		return deletableAmong(DBTestPlanService.listingDocument(scope, filter, search));
+	static Document selection(Criteria scope, PlanListFilter filter, String search, boolean includePublished) {
+		return deletableAmong(DBTestPlanService.listingDocument(scope, filter, search), includePublished);
 	}
 
 	/**
 	 * @param listed what the listing matches, from
 	 *               {@link DBTestPlanService#listingCriteria}
+	 * @param includePublished whether published plans may be deleted too
 	 * @return those of them that may be deleted: one chained criteria, so both are required.
 	 *         {@code $ne} rather than {@code $eq false} because {@code immutable} is absent on
 	 *         every plan no certification package was ever downloaded for
 	 */
-	private static Document deletableAmong(Document listed) {
+	private static Document deletableAmong(Document listed, boolean includePublished) {
 
-		Document keep = Criteria.where("immutable").ne(true).and("publish").is(null).getCriteriaObject();
+		Criteria deletable = Criteria.where("immutable").ne(true);
+		if (!includePublished) {
+			deletable.and("publish").is(null);
+		}
+		Document rule = deletable.getCriteriaObject();
 
-		return listed.isEmpty() ? keep : new Document("$and", List.of(listed, keep));
+		return listed.isEmpty() ? rule : new Document("$and", List.of(listed, rule));
 	}
 
 	/** Oldest first, so a limited run deletes the oldest plans and a full run is deterministic. */
@@ -180,28 +187,36 @@ public class BulkPlanDeleter {
 	 *
 	 * @param listed    how many plans the listing shows
 	 * @param deletable how many of those may be deleted
-	 * @param kept      how many are immutable or published, and so never deleted
+	 * @param kept      how many of those are kept: the immutable ones, and the published ones too
+	 *                  unless they were asked for
+	 * @param published how many are published and not immutable, whether or not they were asked
+	 *                  for: what including published plans adds to {@code deletable}
 	 * @param target    how many this run would delete, which is {@code deletable} capped by any
 	 *                  limit, and the number {@code confirm} has to be
 	 */
-	public record Preview(long listed, long deletable, long kept, long target) { }
+	public record Preview(long listed, long deletable, long kept, long published, long target) { }
 
 	/**
 	 * @param scope  what the caller may see at all, or null for an admin
 	 * @param filter the narrowing the caller asked for
 	 * @param search the quoted term the listing was searched for, or null
+	 * @param includePublished whether published plans may be deleted too
 	 * @param limit  the most plans to delete, or null for all of them
 	 * @return what deleting that would do right now
 	 */
-	public Preview preview(Criteria scope, PlanListFilter filter, String search, Integer limit) {
+	public Preview preview(Criteria scope, PlanListFilter filter, String search, boolean includePublished,
+							Integer limit) {
 
 		Document listedDocument = DBTestPlanService.listingDocument(scope, filter, search);
 		var plans = mongoTemplate.getCollection(DBTestPlanService.COLLECTION);
 
 		long listed = plans.countDocuments(listedDocument);
-		long deletable = plans.countDocuments(deletableAmong(listedDocument));
+		long mutable = plans.countDocuments(deletableAmong(listedDocument, true));
+		long unpublished = plans.countDocuments(deletableAmong(listedDocument, false));
+		long deletable = includePublished ? mutable : unpublished;
 
-		return new Preview(listed, deletable, listed - deletable, capped(deletable, limit));
+		return new Preview(listed, deletable, listed - deletable, mutable - unpublished,
+			capped(deletable, limit));
 	}
 
 	/**
@@ -212,12 +227,14 @@ public class BulkPlanDeleter {
 	 * @param scope  what the caller may see at all, or null for an admin
 	 * @param filter the narrowing the caller asked for
 	 * @param search the quoted term the listing was searched for, or null
+	 * @param includePublished whether published plans may be deleted too
 	 * @param limit  the most plans to delete, or null for all of them
 	 * @return the number to confirm
 	 */
-	public long target(Criteria scope, PlanListFilter filter, String search, Integer limit) {
+	public long target(Criteria scope, PlanListFilter filter, String search, boolean includePublished,
+						Integer limit) {
 		return capped(mongoTemplate.getCollection(DBTestPlanService.COLLECTION)
-			.countDocuments(selection(scope, filter, search)), limit);
+			.countDocuments(selection(scope, filter, search, includePublished)), limit);
 	}
 
 	private static long capped(long deletable, Integer limit) {
@@ -248,14 +265,15 @@ public class BulkPlanDeleter {
 	 * @param scope  what the caller may see at all, or null for an admin
 	 * @param filter the narrowing the caller asked for
 	 * @param search the quoted term the listing was searched for, or null
+	 * @param includePublished whether published plans may be deleted too
 	 * @param target the most plans to delete: what the caller confirmed, which is the count the
 	 *               selection matched capped by any limit they sent
 	 * @param admin  the {@code sub} and {@code iss} of who asked, for the log
 	 * @return the progress of the job just started
 	 * @throws IllegalStateException if a job is already running
 	 */
-	public synchronized Progress start(Criteria scope, PlanListFilter filter, String search, long target,
-										Map<String, String> admin) {
+	public synchronized Progress start(Criteria scope, PlanListFilter filter, String search,
+										boolean includePublished, long target, Map<String, String> admin) {
 
 		if (inFlight != null && !inFlight.isDone()) {
 			throw new IllegalStateException("a bulk delete is already running");
@@ -266,9 +284,9 @@ public class BulkPlanDeleter {
 
 		// nothing in it varies between batches, so it is built once here and logged as the
 		// record of what this run was authorised to remove
-		Document selection = selection(scope, filter, search);
-		logger.info("Bulk plan delete started by {}: up to {} plans, selection {}",
-			admin, target, selection.toJson());
+		Document selection = selection(scope, filter, search, includePublished);
+		logger.info("Bulk plan delete started by {}: up to {} plans, published plans {}, selection {}",
+			admin, target, includePublished ? "included" : "kept", selection.toJson());
 
 		// the field is the "a job is already running" guard; it also survives an Error that
 		// would otherwise leave progress stuck at RUNNING

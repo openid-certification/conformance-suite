@@ -590,7 +590,8 @@ public class TestPlanApi implements DataUtils {
 	@Operation(operationId = "previewBulkPlanDelete", summary = "How many plans a bulk delete would remove, without removing any (admin only)",
 		description = "Takes the same parameters as `DELETE /api/plan` and answers what it would do: how "
 			+ "many plans the listing shows, how many of those may be deleted, how many are kept because "
-			+ "they are immutable or published, and the number to send back as `confirm`.")
+			+ "they are immutable or published, how many `includePublished` accounts for (`published`), and "
+			+ "the number to send back as `confirm`.")
 	@ApiResponses(value = {
 		@ApiResponse(responseCode = "200", description = "Retrieved successfully"),
 		@ApiResponse(responseCode = "400", description = "A filter parameter could not be used"),
@@ -599,6 +600,9 @@ public class TestPlanApi implements DataUtils {
 	public ResponseEntity<Object> bulkDeletePreview(
 		@Parameter(description = "Delete at most this many plans, oldest first")
 		@RequestParam(required = false) Integer limit,
+		@Parameter(description = "Also delete published plans, which breaks any public link to them. "
+			+ "Only accepted together with `owner` and `owner_iss`")
+		@RequestParam(defaultValue = "false") boolean includePublished,
 		@Parameter(hidden = true) HttpServletRequest request) {
 
 		if (!authenticationFacade.isAdmin()) {
@@ -618,13 +622,14 @@ public class TestPlanApi implements DataUtils {
 
 		// the same refusals as the delete itself: a preview of a request that could never run is
 		// worse than useless, and a negative limit would otherwise report a negative target
-		ResponseEntity<Object> refusal = refuseUnusableBulkRequest(filter, owner, search, limit);
+		ResponseEntity<Object> refusal = refuseUnusableBulkRequest(filter, owner, search, limit, includePublished);
 		if (refusal != null) {
 			return refusal;
 		}
 
 		return new ResponseEntity<>(
-			bulkPlanDeleter.preview(DBTestPlanService.ownerScope(null, owner), filter, search, limit),
+			bulkPlanDeleter.preview(DBTestPlanService.ownerScope(null, owner), filter, search, includePublished,
+				limit),
 			HttpStatus.OK);
 	}
 
@@ -635,10 +640,12 @@ public class TestPlanApi implements DataUtils {
 	 * @param owner  the account they asked to narrow to, or null
 	 * @param search the quoted term they asked to search for, or null
 	 * @param limit  the most plans to delete, or null
+	 * @param includePublished whether they asked for published plans to be deleted too
 	 * @return the 400 to send, or null when the request can be acted on
 	 */
 	static ResponseEntity<Object> refuseUnusableBulkRequest(PlanListFilter filter, PlanOwner owner,
-																	String search, Integer limit) {
+																	String search, Integer limit,
+																	boolean includePublished) {
 		// a search narrows a listing as much as any filter does, and the page offers to move the
 		// search box's term into the listing precisely so that what it finds can be deleted
 		if (filter.isEmpty() && owner == null && search == null) {
@@ -647,6 +654,11 @@ public class TestPlanApi implements DataUtils {
 		}
 		if (limit != null && limit <= 0) {
 			return badRequest("limit must be a positive number of plans, not " + limit);
+		}
+		// so that one run can only clear one account's published plans
+		if (includePublished && owner == null) {
+			return badRequest("includePublished needs owner and owner_iss: published plans can only be "
+				+ "deleted for one account at a time");
 		}
 		return null;
 	}
@@ -657,9 +669,10 @@ public class TestPlanApi implements DataUtils {
 			+ "would show, so the way to see what this will do is to list it first. Deleting millions of "
 			+ "documents is far too long for a request, so the work runs in the background: this returns "
 			+ "202 and `GET /api/plan/delete-status` reports progress.\n\n"
-			+ "Two kinds of plan are never deleted, whatever is asked for: one a certification package has "
-			+ "been downloaded for (`immutable`), and one that has been published, since a link to it may "
-			+ "be in circulation. They are left out of the count as well as of the deleting.\n\n"
+			+ "A plan a certification package has been downloaded for (`immutable`) is never deleted, "
+			+ "whatever is asked for. One that has been published is kept as well, since a link to it may be "
+			+ "in circulation, unless `includePublished` is sent. Plans that are kept are left out of the "
+			+ "count as well as of the deleting.\n\n"
 			+ "Refused unless at least one filter is present - there is no way to ask this to delete "
 			+ "everything - and unless `confirm` is the number of plans it is about to delete, so that a "
 			+ "listing that has changed since it was looked at stops the request rather than deleting "
@@ -667,7 +680,7 @@ public class TestPlanApi implements DataUtils {
 	@ApiResponses(value = {
 		@ApiResponse(responseCode = "202", description = "Deleting has started; poll /api/plan/delete-status"),
 		@ApiResponse(responseCode = "400", description = "No filter was sent, a parameter could not be used, "
-			+ "or `confirm` is not what would be deleted"),
+			+ "`includePublished` was sent without an owner, or `confirm` is not what would be deleted"),
 		@ApiResponse(responseCode = "403", description = "You must be an admin to delete plans in bulk"),
 		@ApiResponse(responseCode = "409", description = "A bulk delete is already running")
 	})
@@ -676,6 +689,9 @@ public class TestPlanApi implements DataUtils {
 		@RequestParam(required = false) Integer limit,
 		@Parameter(description = "The number of plans this will delete, as a check that it is what was seen")
 		@RequestParam(required = false) Long confirm,
+		@Parameter(description = "Also delete published plans, which breaks any public link to them. "
+			+ "Only accepted together with `owner` and `owner_iss`")
+		@RequestParam(defaultValue = "false") boolean includePublished,
 		@Parameter(hidden = true) HttpServletRequest request) {
 
 		if (!authenticationFacade.isAdmin()) {
@@ -694,7 +710,7 @@ public class TestPlanApi implements DataUtils {
 		// quoted by the same helper the listing uses, so a delete removes what was listed
 		String search = PaginationRequest.searchTerm(QueryParams.first(request.getParameterMap(), "search"));
 
-		ResponseEntity<Object> refusal = refuseUnusableBulkRequest(filter, owner, search, limit);
+		ResponseEntity<Object> refusal = refuseUnusableBulkRequest(filter, owner, search, limit, includePublished);
 		if (refusal != null) {
 			return refusal;
 		}
@@ -703,15 +719,16 @@ public class TestPlanApi implements DataUtils {
 		Criteria scope = DBTestPlanService.ownerScope(null, owner);
 		// target() rather than preview(): the delete needs one number, and the count it leaves
 		// out is a second pass over every plan the filter matches
-		long target = bulkPlanDeleter.target(scope, filter, search, limit);
+		long target = bulkPlanDeleter.target(scope, filter, search, includePublished, limit);
 
 		if (confirm == null || confirm.longValue() != target) {
 			return badRequest(("confirm must be the number of plans this would delete, which is %d"
-				+ " (immutable and published plans are already left out of that)").formatted(target));
+				+ " (%s plans are already left out of that)")
+				.formatted(target, includePublished ? "immutable" : "immutable and published"));
 		}
 
 		try {
-			return new ResponseEntity<>(bulkPlanDeleter.start(scope, filter, search, target,
+			return new ResponseEntity<>(bulkPlanDeleter.start(scope, filter, search, includePublished, target,
 				authenticationFacade.getPrincipal()), HttpStatus.ACCEPTED);
 		} catch (IllegalStateException e) {
 			return new ResponseEntity<>(Map.of("error", e.getMessage()), HttpStatus.CONFLICT);

@@ -198,20 +198,20 @@ public class TestPlanApi_UnitTest {
 	 */
 	@Test
 	public void a_search_on_its_own_is_enough_of_a_filter_to_delete_by() {
-		assertThat(TestPlanApi.refuseUnusableBulkRequest(NOTHING_ASKED_FOR, null, "\"ciba\"", null)).isNull();
+		assertThat(TestPlanApi.refuseUnusableBulkRequest(NOTHING_ASKED_FOR, null, "\"ciba\"", null, false)).isNull();
 	}
 
 	@Test
 	public void an_owner_or_a_filter_on_its_own_is_enough_too() {
-		assertThat(TestPlanApi.refuseUnusableBulkRequest(NOTHING_ASKED_FOR, ASKED, null, null)).isNull();
+		assertThat(TestPlanApi.refuseUnusableBulkRequest(NOTHING_ASKED_FOR, ASKED, null, null, false)).isNull();
 		assertThat(TestPlanApi.refuseUnusableBulkRequest(
-			new PlanListFilter(Set.of("a-plan"), Map.of(), null, null, null, null), null, null, null)).isNull();
+			new PlanListFilter(Set.of("a-plan"), Map.of(), null, null, null, null), null, null, null, false)).isNull();
 	}
 
 	@Test
 	public void asking_to_delete_with_nothing_narrowing_it_is_refused() {
 		ResponseEntity<Object> refusal =
-			TestPlanApi.refuseUnusableBulkRequest(NOTHING_ASKED_FOR, null, null, null);
+			TestPlanApi.refuseUnusableBulkRequest(NOTHING_ASKED_FOR, null, null, null, false);
 
 		assertThat(refusal).isNotNull();
 		assertThat(refusal.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -220,12 +220,25 @@ public class TestPlanApi_UnitTest {
 
 	@Test
 	public void a_limit_that_could_delete_nothing_is_refused() {
-		assertThat(TestPlanApi.refuseUnusableBulkRequest(NOTHING_ASKED_FOR, ASKED, null, 0))
+		assertThat(TestPlanApi.refuseUnusableBulkRequest(NOTHING_ASKED_FOR, ASKED, null, 0, false))
 			.isNotNull();
-		assertThat(TestPlanApi.refuseUnusableBulkRequest(NOTHING_ASKED_FOR, ASKED, null, -1))
+		assertThat(TestPlanApi.refuseUnusableBulkRequest(NOTHING_ASKED_FOR, ASKED, null, -1, false))
 			.isNotNull();
-		assertThat(TestPlanApi.refuseUnusableBulkRequest(NOTHING_ASKED_FOR, ASKED, null, 1))
+		assertThat(TestPlanApi.refuseUnusableBulkRequest(NOTHING_ASKED_FOR, ASKED, null, 1, false))
 			.isNull();
+	}
+
+	/** One run can only ever clear one account's published plans, however else it is narrowed. */
+	@Test
+	public void published_plans_can_only_be_included_for_one_owner() {
+		ResponseEntity<Object> refusal =
+			TestPlanApi.refuseUnusableBulkRequest(NOTHING_ASKED_FOR, null, "\"ciba\"", null, true);
+
+		assertThat(refusal).isNotNull();
+		assertThat(refusal.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+		assertThat(String.valueOf(refusal.getBody())).contains("includePublished").contains("owner_iss");
+
+		assertThat(TestPlanApi.refuseUnusableBulkRequest(NOTHING_ASKED_FOR, ASKED, null, null, true)).isNull();
 	}
 
 }
