@@ -44,7 +44,7 @@ public class VCIEncryptCredentialResponse extends AbstractCondition {
 	);
 
 	@Override
-	@PreEnvironment(required = {"credential_endpoint_response", "incoming_request"})
+	@PreEnvironment(required = {"credential_endpoint_response", "incoming_request", "credential_issuer_metadata"})
 	@PostEnvironment(required = "credential_endpoint_response")
 	public Environment evaluate(Environment env) {
 
@@ -126,6 +126,22 @@ public class VCIEncryptCredentialResponse extends AbstractCondition {
 				args("enc", enc, "supported_enc_values", SUPPORTED_ENC_VALUES));
 		}
 
+		// A wallet may only request a compression algorithm the issuer metadata lists in
+		// credential_response_encryption.zip_values_supported.
+		JsonElement zipEl = encryptionParams.get("zip");
+		if (zipEl != null) {
+			JsonElement zipValuesSupported = env.getElementFromObject("credential_issuer_metadata",
+				"credential_response_encryption.zip_values_supported");
+			if (zipValuesSupported == null || !zipValuesSupported.isJsonArray()
+				|| !zipValuesSupported.getAsJsonArray().contains(zipEl)) {
+				String errorDescription = "credential_response_encryption 'zip' parameter is not one of the compression "
+					+ "algorithms listed in credential_response_encryption.zip_values_supported in the credential issuer metadata";
+				VCICredentialErrorResponseUtil.updateCredentialErrorResponseInEnv(env, VciErrorCode.INVALID_ENCRYPTION_PARAMETERS, errorDescription);
+				throw error(errorDescription,
+					args("zip", zipEl, "zip_values_supported", zipValuesSupported));
+			}
+		}
+
 		// Encrypt the credential response
 		JWEAlgorithm jweAlgorithm = JWEAlgorithm.parse(alg);
 		EncryptionMethod encryptionMethod = EncryptionMethod.parse(enc);
@@ -140,8 +156,6 @@ public class VCIEncryptCredentialResponse extends AbstractCondition {
 				headerBuilder.keyID(encryptionKey.getKeyID());
 			}
 
-			// Apply compression if requested
-			JsonElement zipEl = encryptionParams.get("zip");
 			if (zipEl != null) {
 				headerBuilder.compressionAlgorithm(new CompressionAlgorithm(OIDFJSON.getString(zipEl)));
 			}

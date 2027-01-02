@@ -28,7 +28,7 @@ import java.text.ParseException;
  * condition parses and decrypts the JWE with the private key from
  * {@code vci.credential_request_encryption_jwks}, and replaces {@code incoming_request.body}
  * / {@code body_json} with the decrypted JSON so subsequent request validation can proceed
- * unchanged.
+ * unchanged. The JWE header is stored in {@code credential_request_jwe.jwe_header}.
  *
  * <p>The Content-Type precondition (§ 10-2) is checked by
  * {@link VCIEnsureCredentialRequestUsesApplicationJwt}; the § 8.2-18 rule that any request
@@ -42,7 +42,7 @@ public class VCIDecryptCredentialRequest extends AbstractCondition {
 
 	@Override
 	@PreEnvironment(required = {"incoming_request", "vci"})
-	@PostEnvironment(required = "incoming_request")
+	@PostEnvironment(required = {"incoming_request", "credential_request_jwe"})
 	public Environment evaluate(Environment env) {
 
 		String body = env.getString("incoming_request", "body");
@@ -113,8 +113,10 @@ public class VCIDecryptCredentialRequest extends AbstractCondition {
 		try {
 			credentialRequestJwe = JWEUtil.jweStringToJsonObjectForEnvironment(body, decryptedJson);
 		} catch (ParseException e) {
-			throw error("Failed to parse credential request JWE for logging", e);
+			throw error("Failed to parse credential request JWE", e);
 		}
+
+		env.putObject("credential_request_jwe", credentialRequestJwe);
 
 		logSuccess("Decrypted credential request JWE",
 			args("credential_request_jwe", credentialRequestJwe));

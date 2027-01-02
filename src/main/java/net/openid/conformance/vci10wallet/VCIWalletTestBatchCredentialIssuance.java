@@ -25,6 +25,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 		If the wallet only requests a single credential (one proof), the test is skipped after the credential has been delivered, as batch behavior cannot be evaluated.
 
+		With vci_credential_encryption=encrypted, the emulated issuer in this test does not list 'zip_values_supported' in 'credential_response_encryption' in its metadata (the other wallet tests list 'DEF'), so the wallet must not include 'zip' in 'credential_response_encryption' in the credential request. The wallet must use the metadata served for this test and not metadata remembered from an earlier test.
+
 		Note that if the vci_grant_type=pre_authorization_code is used, you can use 123456 as the tx_code.
 		""",
 	profile = "OID4VCI-1_0"
@@ -45,6 +47,11 @@ public class VCIWalletTestBatchCredentialIssuance extends AbstractVCIWalletTest 
 	@Override
 	protected Integer getAdvertisedBatchSize() {
 		return ADVERTISED_BATCH_SIZE;
+	}
+
+	@Override
+	protected boolean advertiseResponseCompression() {
+		return false;
 	}
 
 	@Override

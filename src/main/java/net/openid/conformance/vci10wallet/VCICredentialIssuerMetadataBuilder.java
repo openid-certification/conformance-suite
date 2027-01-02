@@ -48,6 +48,7 @@ public final class VCICredentialIssuerMetadataBuilder {
 		public final boolean notificationsEnabled;
 		public final boolean deferredEnabled;
 		public final boolean encryptionEnabled;
+		public final boolean responseCompressionAdvertised;
 		public final Integer batchSize;
 
 		public Config(
@@ -59,6 +60,7 @@ public final class VCICredentialIssuerMetadataBuilder {
 			boolean notificationsEnabled,
 			boolean deferredEnabled,
 			boolean encryptionEnabled,
+			boolean responseCompressionAdvertised,
 			Integer batchSize) {
 			this.credentialPath = credentialPath;
 			this.noncePath = noncePath;
@@ -68,6 +70,7 @@ public final class VCICredentialIssuerMetadataBuilder {
 			this.notificationsEnabled = notificationsEnabled;
 			this.deferredEnabled = deferredEnabled;
 			this.encryptionEnabled = encryptionEnabled;
+			this.responseCompressionAdvertised = responseCompressionAdvertised;
 			this.batchSize = batchSize;
 		}
 	}
@@ -150,6 +153,9 @@ public final class VCICredentialIssuerMetadataBuilder {
 		// Add credential response encryption metadata if encryption is enabled
 		if (config.encryptionEnabled) {
 			JsonObject responseEnc = createResponseEncryptionConfig();
+			if (!config.responseCompressionAdvertised) {
+				responseEnc.remove("zip_values_supported");
+			}
 			metadataJson.add("credential_response_encryption", responseEnc);
 
 			// Per OID4VCI 1.0 Final Section 8.2, Credential Request encryption MUST be used when

@@ -179,6 +179,7 @@ public class VCIClientProfileBehavior extends FAPI2ClientProfileBehavior {
 					/* notificationsEnabled */ true,
 					/* deferredEnabled */ false,
 					/* encryptionEnabled */ false,
+					/* responseCompressionAdvertised */ true,
 					/* batchSize */ null));
 		} catch (IllegalStateException e) {
 			throw new TestFailureException(module.getId(), e.getMessage());
