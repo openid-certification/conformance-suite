@@ -1,13 +1,13 @@
 ---
 name: reviewing-test-suite-against-specs
-description: Use when asked whether a whole conformance-suite test family (a spec's plans, e.g. SSF/CAEP, AuthZEN, Federation, VCI) is correct and complete against its specifications, has missing or wrong test cases, or is ready to launch a certification programme — not for reviewing a branch diff (that is the openid-review skill).
+description: Use when asked whether a whole conformance-suite test family (a spec's plans, e.g. SSF/CAEP, AuthZEN, Federation, VCI) is correct and complete against its specifications, has missing or wrong test cases, or is ready to launch a certification programme — not for reviewing a branch diff (use openid-review where available).
 ---
 
 # Reviewing a test family against its specs
 
-Deep, whole-family audit of one test family in this repository. Answers three questions: which tests are **wrong**, which are **missing**, and whether the plans are **ready for certification**. Output is a verdict-first report, published as an artifact, backed by verbatim spec clauses and hand-verified file references.
+Deep, whole-family audit of one test family in this repository. Answers three questions: which tests are **wrong**, which are **missing**, and whether the plans are **ready for certification**. Output is a verdict-first HTML report, delivered as an artifact where supported or as a local report file, backed by verbatim spec clauses and hand-verified file references.
 
-Paths below are relative to the repository root. The helper script is `.claude/skills/reviewing-test-suite-against-specs/fetch-spec.py` (Python 3 stdlib only). Put spec text that is not already in library/specs/ and other working files under `tmp/spec-review/<family>/` (`tmp/` is gitignored) or the session scratchpad.
+Paths below are relative to the repository root. The helper script is `.agents/skills/reviewing-test-suite-against-specs/fetch-spec.py` (Python 3 stdlib only). Put spec text that is not already in library/specs/ and other working files under `tmp/spec-review/<family>/` (`tmp/` is gitignored) or the session scratchpad.
 
 ## Step 1 — Inventory the family (you, before any fan-out)
 
@@ -23,10 +23,10 @@ Paths below are relative to the repository root. The helper script is `.claude/s
 
 Start from `library/specs/manifest.json`: it maps every `LogEntryHelper` tag prefix to the checked-in text of the **linked** version (and a `latest` snapshot where one exists) under `library/specs/`. Those files are numbered plain text (`grep -n '^8\.3\.  ' <file>`). ISO documents are in `../conformance-suite-private/library/iso/` when that checkout exists. Only fetch what the library does not have — a newer draft than its `latest`, anything in the manifest's `excluded` list (third-party profiles, and OIDF documents the code links at a mutable working-group URL; check the reason given against the URL `LogEntryHelper` links today), an RFC the code does not tag — and put those under `tmp/spec-review/<family>/specs` as below. Do not re-fetch a version the library already holds; the errata head and the profile history below are different versions, so they are still fetched.
 
-Never review from WebFetch summaries or memory. For anything the library does not hold, fetch it as plain text:
+Never review from web-tool summaries or memory. For anything the library does not hold, fetch it as plain text:
 
 ```bash
-S=.claude/skills/reviewing-test-suite-against-specs/fetch-spec.py
+S=.agents/skills/reviewing-test-suite-against-specs/fetch-spec.py
 python3 $S fetch \
   vci-ID2 https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0-ID2.html \
   --out tmp/spec-review/vci/specs
@@ -48,22 +48,22 @@ A certification profile or scenario document that the code follows but links at 
 
 Run `diff-headings` between versions, then `map-tags` for each prefix the family uses against every fetched version. Point `map-tags` at every directory that carries the family's tags, not only `<family>/`: shared code (`fapi2spfinal/VCI*`, `sequence/client/*VCI*`, `condition/as/*`) holds tags too, and a prefix shared with another family (HAIP, SDJWT) needs a copied subset of the family's files so the other family's uses are not swept in. Reading the table: a `—` in every column is a section that does not exist at all (usually a typo such as 7.2.1 for 7.2, or a pre-Final section number); a `—` in one column, or titles that differ across columns, is version drift: a lead to check by reading the section in both versions, and a finding only if the linked section no longer carries the rule. Hand the table to the reviewers. `headings` output is tab-separated (number, title); it ignores indented numbered lines so RFC list items are not mistaken for sections.
 
-## Step 3 — Fan out four reviewers in parallel
+## Step 3 — Review four dimensions, in parallel where supported
 
-Use the brief in `reviewer-brief.md`, one Agent per dimension, all read-only, all given the spec file paths, the testing-page text and the explicit file list from Step 1 (including the shared code). Background agents report when they finish; end the turn and wait for the notifications rather than polling.
+Use the brief in `reviewer-brief.md`, one independent reviewer per dimension where the runtime supports authorized reviewer agents or tasks. Keep source review read-only (the infrastructure reviewer may run authorized tests in a disposable checkout); give each reviewer the spec file paths, the testing-page text and the explicit file list from Step 1 (including the shared code). Run independent reviewers concurrently when supported and collect their results through the runtime’s completion mechanism; do not assume background notifications exist. If independent reviewers are unavailable, perform the four dimensions as separate passes yourself, record that the review was not independent, and do not claim fan-out or omitted coverage.
 
 1. **Role A** (suite emulates the counterparty, tests the real server/issuer/transmitter/PDP).
 2. **Role B** (suite emulates the server, tests the real client/wallet/receiver). This reviewer must also look at the **emulated side**, but only for defects that make a correct implementation fail, hang, or be misled (an AS that issues tokens after a failed client authentication, a token response missing a REQUIRED field the wallet needs next, a transaction id that is never invalidated). The emulator is allowed to be non-conformant on purpose and does not need polishing beyond what drives the scenario (AGENTS.md, "Emulated side vs side under test"); cosmetic deviations in what it sends are not findings. In the VCI run the load-bearing findings were of the first kind.
 3. **Payload / profile validation** (event or credential payloads, the certification/interop profile, sibling specs like RISC or SD-JWT VC), including the version-drift question from Step 2 and, where the suite mints artefacts, whether the minted artefacts are themselves conformant.
 4. **Infrastructure**: CI coverage matrix (which modules and variant values never run), unit-test coverage per condition, config fields read vs declared vs `src/main/resources/static/js/config-field-catalog.json`, module summaries, open GitLab issues/MRs (`~/.gitlab-token`, read-only; the brief says what to do when it is absent or rejected), TODOs, docs, ownership.
 
-A family that tests only one role (AuthZEN tests only the PDP) has no Role B. Keep four reviewers: split Role A in two along the family's own seam (by plan, endpoint or API), so each reviewer has a file list small enough to read in full. Group the report's role sections by the same seam, and say in the verdict paragraph and the method section that no plans exist for the other role; that is not a finding.
+A family that tests only one role (AuthZEN tests only the PDP) has no Role B. Keep four review dimensions: split Role A in two along the family's own seam (by plan, endpoint or API), so each reviewer has a file list small enough to read in full. Group the report's role sections by the same seam, and say in the verdict paragraph and the method section that no plans exist for the other role; that is not a finding.
 
-Each reviewer returns: wrong checks (severity, file:line, verbatim clause), missing tests (clause + feasibility), anchor errors, unit-test gaps, spec ambiguities, and what it checked and found correct.
+Each reviewer or separate review pass returns: wrong checks (severity, file:line, verbatim clause), missing tests (clause + feasibility), anchor errors, unit-test gaps, spec ambiguities, and what it checked and found correct.
 
 ## Step 4 — Verify before you report
 
-Subagent line numbers are unreliable even when the brief tells them to grep: in the VCI run all four reviewers cited wrong lines for some findings (one cited line 371 of a 70-line file). Before publishing, open the source for **every critical finding and every finding the verdict paragraph cites** and confirm the behaviour and the clause yourself; mark the others as reviewer-reported. Cite `file:line` only where you verified it; otherwise cite the file. Also confirm publication status of any draft you name (curl the URL), and say which library-internal claims (e.g. what multipaz or an Authlete decoder swallows) you did not re-check.
+Reviewer line numbers are unreliable even when the brief tells them to grep: in the VCI run all four reviewers cited wrong lines for some findings (one cited line 371 of a 70-line file). Before publishing, open the source for **every critical finding and every finding the verdict paragraph cites** and confirm the behaviour and the clause yourself; mark the others as reviewer-reported. Cite `file:line` only where you verified it; otherwise cite the file. Also confirm publication status of any draft you name (curl the URL), and say which library-internal claims (e.g. what multipaz or an Authlete decoder swallows) you did not re-check.
 
 Read the testing page in full before keeping any finding that says a conformant implementation fails, or that a behaviour is undocumented. If the page documents the behaviour, quote it in the finding. Where the spec text is clear and the page contradicts it, keep the severity and add a target finding against the page. Where the spec text can be read either way, the finding is a disputed reading: lower it and attach the working-group question, keeping any code change that is sensible before the answer. If the family has no testing page, say so in the method section.
 
@@ -71,9 +71,9 @@ Read the testing page in full before keeping any finding that says a conformant 
 
 Follow `report-contract.md`, which owns the section order. Its two rules: problems and clean results never share a section, and every finding carries an id and a suggested action. Draft the report body first and do not publish it yet.
 
-**Independent review of the draft.** Give the draft, every spec path (library and fetched), the testing page and the Step 1 file list to a reviewer that has not seen your notes or the reviewers' reports: a fresh general-purpose Agent, or another model's CLI such as Codex (`codex exec -s read-only ... < /dev/null`) if one is installed and has quota. Ask it to attack the report, not to confirm it: findings whose clause does not say what the report claims, misquotes, severities the text does not support, actions that would not fix the finding, and problems in the code the report missed. Treat its answer as leads. Check each point in the source or the spec before accepting or rejecting it, and record in the method section what the review changed.
+**Independent review of the draft.** Give the draft, every spec path (library and fetched), the testing page and the Step 1 file list to a reviewer that has not seen your notes or the reviewers' reports: a fresh general-purpose reviewer agent or an authorized, available model CLI in read-only mode (for example Codex from Claude Code, or Claude Code from Codex), if it has quota. If no independent reviewer is available, mark this validation outstanding in the method section rather than claiming the draft was independently reviewed. Ask it to attack the report, not to confirm it: findings whose clause does not say what the report claims, misquotes, severities the text does not support, actions that would not fix the finding, and problems in the code the report missed. Treat its answer as leads. Check each point in the source or the spec before accepting or rejecting it, and record in the method section what the review changed.
 
-Then publish as an HTML artifact: start from `report-template.html` in this directory (it carries the page structure, the section anchors and a light/dark stylesheet shared by every family's report) and fill its placeholders; read the artifact tool's design guidance first if it offers any, and keep the template's tokens rather than restyling, so sibling reports look alike. Save a `project` memory note with the verdict and blocker list, linked to sibling reviews.
+After the independent review, deliver the final HTML report (or a clearly labelled draft when that validation is outstanding): start from `report-template.html` in this directory (it carries the page structure, section anchors and a light/dark stylesheet shared by every family's report) and fill its placeholders; keep the template's tokens rather than restyling, so sibling reports look alike. If an artifact tool is available, use it and follow its design guidance. Otherwise write a complete UTF-8 HTML document under `tmp/spec-review/<family>/` and give the user its path or supported file link. The template is a fragment; wrap it in `<!doctype html>`, `<html lang="en">`, a `<head>` with `<meta charset="utf-8">`, viewport and title, and `<body>` while preserving the original template content and stylesheet. Do not publish externally without authorization. If independent validation is outstanding, clearly label the report a draft. When project-scoped memory is available and permitted, save a note with the verdict and blocker list, linked to sibling reviews; otherwise include them in the report's method section.
 
 ## Common mistakes
 
@@ -89,13 +89,13 @@ Then publish as an HTML artifact: start from `report-template.html` in this dire
 | Assuming the emulator is right | Check whether a correct implementation survives the emulator; report only defects that break one, not every deviation |
 | Treating a skip as harmless | A skip that lets a mandatory behaviour go unexercised under the selected profile is a certification gap (AGENTS.md, "Skips vs failures") |
 | Proposing a fix that was already rejected | Check "Deliberate non-features" in AGENTS.md before suggesting it |
-| Reporting subagent line numbers unverified | Step 4 |
+| Reporting reviewer line numbers unverified | Step 4 |
 | Burying "checked, fine" notes among the findings | Problem sections hold only problems; clean results go in the report's last section |
 | A finding with no action, or several bundled as "smaller points" | One id, one action each; if the action is "none" it is not a finding |
 | Calling a behaviour undocumented or unenforced without reading the family's openid.net testing page | Step 1 fetches it as text; Step 4 reads it before any false-failure finding is kept |
 | Reading zero heading drift as "no errata" | Check the spec repo's branches and merged PRs (Step 2) |
 | Checking the spec's version and not the profile's | Compare the profile's change history with the family's last code change (Step 2) |
-| Publishing on one pass | The independent review in Step 5 comes first; two runs of this skill on one family each missed real findings the other made |
+| Publishing a final report on one pass | The independent review in Step 5 comes first; two runs of this skill on one family each missed real findings the other made |
 | Listing a tag as a wrong anchor when it lands on relevant text | That is a disputed reading (a wrong-test or missing-check finding), not an anchor error |
 | Proposing a test the profile itself rules out | Read the profile's notes on what the harness does not require before proposing one |
 | Grading a MUST as WARNING because "the check exists" | Severity must match clause strength; a WARNING is a pass at certification |

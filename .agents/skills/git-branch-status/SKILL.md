@@ -5,19 +5,19 @@ description: Use when asked about unmerged, stale or deletable local branches, w
 
 # Git branch, MR and review-environment status
 
-`branch_status.py` (next to this file, standard library only) does all the work. Run it from anywhere inside a checkout and relay what it prints:
+`branch_status.py` (next to this file, standard library only) does all the work. From anywhere inside a checkout, resolve the repository root and run the canonical helper; relay what it prints:
 
 ```bash
-python3 .claude/skills/git-branch-status/branch_status.py
+python3 "$(git rev-parse --show-toplevel)/.agents/skills/git-branch-status/branch_status.py"
 ```
 
-It fetches `origin`, then prints three sections:
+By default it fetches `origin` and prunes remote-tracking refs, then prints three sections:
 
 1. **Branch analysis**: local branches that are merged and safe to delete, then unmerged branches split into with-MR, possibly-part-merged and no-MR tables.
 2. **Unanswered MR comments**: the user's open MRs with a comment thread whose last word is someone else's.
 3. **Review environments**: deployed review apps, split into the user's and everyone else's, flagged RED or YEL.
 
-Run all three by default. Use the options only when asked:
+Run all three by default. Fetching updates local remote-tracking refs and conflict checks may write Git objects; do not bypass the agent’s permission controls. If fetching is unavailable or not permitted, pass `--no-fetch` and state that results use cached refs. Report any unavailable conflict or API checks; never imply they succeeded. Use the other options only when asked:
 
 | Option | Use |
 |---|---|
@@ -29,7 +29,7 @@ Run all three by default. Use the options only when asked:
 
 ## Setup
 
-- **Token.** A GitLab personal access token in `GITLAB_TOKEN` or in `~/.gitlab-token`. It needs read access to the project's merge requests, pipelines, jobs, branches and environments (a legacy `read_api` token covers all of them). Without a token the branch tables still print, with the MR and pipeline columns empty.
+- **Token.** A GitLab personal access token in `GITLAB_TOKEN` or in `~/.gitlab-token`. It needs read access to the project's merge requests, pipelines, jobs, branches and environments (a legacy `read_api` token covers all of them). Let the helper read the token; never print it, include it in prompts, or copy it to another tool. Without a token the branch tables still print when the project can be identified, with unavailable MR and pipeline columns shown as placeholders; leave unavailable sections marked as such. In a local fixture without a parseable `origin` URL, provide `--project PATH` explicitly (and a valid `--base REF` if the default base is absent).
 - **Host.** The token is sent only to `gitlab.com`, over HTTPS, and a redirect to anywhere else is refused. For a clone whose `origin` is on another GitLab host, name that host in `GITLAB_HOST` or `git config gitlab.host`; otherwise the script withholds the token and says so.
 - **Errors.** A failing git command (for example a `--base` that does not exist) or a project GitLab answers 404 for stops the run or replaces the section with the error. Relay the error; never present it as an empty result.
 - **Missing permission.** When a fine-grained token lacks a permission, GitLab's 403 names it and the script prints that message in place of the section (e.g. `requires ... [Environment: Read]`). Tell the user which permission to add; do not report the section as empty.
@@ -103,5 +103,5 @@ These are the mistakes the script exists to avoid; keep them fixed when editing 
 Run the offline tests after any change:
 
 ```bash
-python3 .claude/skills/git-branch-status/test_branch_status.py
+python3 "$(git rev-parse --show-toplevel)/.agents/skills/git-branch-status/test_branch_status.py"
 ```

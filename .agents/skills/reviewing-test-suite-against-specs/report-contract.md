@@ -21,4 +21,4 @@ Two rules shape the whole page, so a reader scanning it sees at once where the p
 12. **Checked and found fine** — everything verified that needs no change, grouped by the problem section each item would otherwise sit in (target, checks that looked wrong and are not, test cases considered and not proposed, anchors, infrastructure). One line each, the claim in bold first.
 13. **Method and caveats** — what was reviewed, which claims were re-verified by hand, what the independent review changed, what was not checked (including any source that could not be reached, such as an expired token), what was not changed, and that the actions are untested proposals.
 
-Terminal summary: under 500 words, verdict first, the artifact link, the three headline groups, no code in prose.
+Terminal summary: under 500 words, verdict first, the artifact link or local HTML report path, the three headline groups, no code in prose. If independent review could not run, label the report a draft and identify that outstanding validation in the method section.

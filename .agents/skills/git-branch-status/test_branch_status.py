@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline tests for branch_status.py: python3 .claude/skills/git-branch-status/test_branch_status.py"""
+"""Offline tests for branch_status.py: python3 .agents/skills/git-branch-status/test_branch_status.py"""
 
 import io
 import os
