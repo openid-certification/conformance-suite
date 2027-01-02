@@ -36,7 +36,7 @@ tag or call `new Chart(...)` directly. The single supported entry point is
 the `<cts-chart>` Lit primitive (`src/main/resources/static/components/cts-chart.js`),
 which lazily injects the `<script>` tag on first connect (memoized — multiple
 chart instances on the same page share one load) and reads the global
-`window.Chart` it defines. This is the same rule CLAUDE.md documents for
+`window.Chart` it defines. This is the same rule AGENTS.md documents for
 `<cts-json-editor>` and Monaco: the wrapper component owns the load and
 disposal lifecycle, so nothing else may reach around it.
 

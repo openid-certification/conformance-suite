@@ -12,7 +12,7 @@
 # imports `./chunks/helpers.dataset.js`, which in turn imports the bare
 # specifier `@kurkle/color` -- unresolvable without a bundler or import map.
 #
-# Why vendor at all: the conformance suite has no bundler; CLAUDE.md "Key
+# Why vendor at all: the conformance suite has no bundler; AGENTS.md "Key
 # Dependencies" pins the policy that vendored deps live under
 # src/main/resources/static/vendor/ and are loaded via plain <script> tags
 # at runtime. `<cts-chart>` lazily injects
