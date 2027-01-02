@@ -112,14 +112,31 @@ if [ ! -s "$DEP_CP_FILE" ] || [ "$SUITE_DIR/pom.xml" -nt "$DEP_CP_FILE" ]; then
 fi
 APP_CP="$CLASSES_DIR:$(cat "$DEP_CP_FILE")"
 
-# --- 2. Kill existing server ---
+# --- 2. Wait for any other run on this machine ---
+# Every checkout and worktree shares the server port, and the next step kills whatever
+# holds it, so only one run may be live at a time. The lock lasts as long as this
+# script keeps fd 9 open.
+LOCK_FILE=/tmp/conformance-suite-integration-tests.lock
+exec 9>>"$LOCK_FILE"
+lock_run() {
+    python3 -c "import fcntl; fcntl.flock(9, $1)" 2>/dev/null
+}
+if ! lock_run 'fcntl.LOCK_EX | fcntl.LOCK_NB'; then
+    WAITING="==> Waiting for another run to finish ($(cat "$LOCK_FILE"))..."
+    echo "$WAITING"
+    if [ -n "$TEST_LOG" ]; then echo "$WAITING" >&3; fi
+    lock_run fcntl.LOCK_EX || die "Could not lock $LOCK_FILE"
+fi
+echo "PID $$ in $SUITE_DIR" > "$LOCK_FILE"
+
+# --- 3. Kill existing server ---
 echo "==> Stopping any existing server..."
 pkill -f "$MAIN_CLASS" || true
 # Kill anything on the server port
 kill $(lsof -tiTCP:${SERVER_PORT} -sTCP:LISTEN 2>/dev/null) 2>/dev/null || true
 sleep 1
 
-# --- 3. Detect ngrok tunnel ---
+# --- 4. Detect ngrok tunnel ---
 NGROK_HOSTNAME=""
 NGROK_URL=$(curl -s http://localhost:4040/api/tunnels 2>/dev/null | python3 -c 'import sys,json; t=json.load(sys.stdin).get("tunnels",[]); print(t[0]["public_url"] if t else "")' 2>/dev/null || true)
 if [ -n "$NGROK_URL" ]; then
@@ -147,7 +164,7 @@ if [ -n "$NGROK_URL" ]; then
     fi
 fi
 
-# --- 4. Start server in background ---
+# --- 5. Start server in background ---
 echo "==> Starting server (logging to ${SERVER_LOG})..."
 if [ "$TEST_SUITE" = "--security-tests" ]; then
     # Security tests run in non-dev mode with API token auth
@@ -182,12 +199,12 @@ if [ "$TEST_SUITE" = "--security-tests" ]; then
       --fintechlabs.base_mtls_url=https://localhost.emobix.co.uk:8444 \
       --fintechlabs.base_http_url=http://localhost.emobix.co.uk:8080 \
       --server.port="$SERVER_PORT" \
-      > "$SERVER_LOG" 2>&1 &
+      > "$SERVER_LOG" 2>&1 9>&- &
 else
     java -cp "$APP_CP" "$MAIN_CLASS" \
       --spring.profiles.active=dev \
       --server.port="$SERVER_PORT" \
-      > "$SERVER_LOG" 2>&1 &
+      > "$SERVER_LOG" 2>&1 9>&- &
 fi
 SERVER_PID=$!
 echo "    Server PID: $SERVER_PID"
@@ -204,7 +221,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-# --- 5. Run tests ---
+# --- 6. Run tests ---
 echo "==> Running tests: $TEST_SUITE"
 "${SUITE_DIR}/.gitlab-ci/run-tests.sh" "$@" && TEST_EXIT=0 || TEST_EXIT=$?
 
