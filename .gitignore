@@ -124,6 +124,10 @@ devenv.local.nix
 # pre-commit
 .pre-commit-config.yaml
 
+# Personal Claude Code instructions and settings
+CLAUDE.local.md
+**/.claude/settings.local.json
+
 # Frontend dev tooling
 node_modules
 frontend/storybook-static/
