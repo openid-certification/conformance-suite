@@ -64,6 +64,26 @@
     U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* JetBrains Mono v2.304 — static woff2, upright, weights 400 and 700.
+   See src/main/resources/static/fonts/jetbrains-mono/VERSION.txt for
+   upstream pin and SHA-256. Not preloaded: the browser fetches a face
+   only on pages that render text in --font-mono. */
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono/JetBrainsMono-Regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono/JetBrainsMono-Bold.woff2") format("woff2");
+}
+
 /* ================================================================
    OpenID Certification Test Suite — Foundations
    ----------------------------------------------------------------
@@ -292,7 +312,8 @@
      produced between macOS, Windows, and Linux.
      The system-ui fallback only renders during the brief swap window
      before Inter loads.
-     Mono for code/JWT/JSON: JetBrains Mono via Google Fonts.
+     Mono for code/JWT/JSON: self-hosted JetBrains Mono (static woff2,
+     weights 400 and 700) loaded via @font-face.
   */
   --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-display: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;

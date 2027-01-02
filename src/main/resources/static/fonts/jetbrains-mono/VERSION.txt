@@ -1,0 +1,27 @@
+JetBrains Mono (upright, Regular and Bold)
+
+Upstream:        https://github.com/JetBrains/JetBrainsMono
+Release tag:     v2.304
+Source archive:  https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip
+Archive SHA-256: 6f6376c6ed2960ea8a963cd7387ec9d76e3f629125bc33d1fdcd7eb7012f7bbf
+Source path:     fonts/webfonts/
+
+File:            JetBrainsMono-Regular.woff2
+SHA-256:         a9cb1cd82332b23a47e3a1239d25d13c86d16c4220695e34b243effa999f45f2
+Size:            92164 bytes
+Format:          WOFF2, weight 400, upright
+
+File:            JetBrainsMono-Bold.woff2
+SHA-256:         c503cc5ec5f8b2c7666b7ecda1adf44bd45f2e6579b2eba0fc292150416588a2
+Size:            94588 bytes
+Format:          WOFF2, weight 700, upright
+
+License:         SIL Open Font License, Version 1.1 (see OFL.txt)
+
+To upgrade: download the latest JetBrains Mono release from the upstream URL
+above, extract fonts/webfonts/JetBrainsMono-Regular.woff2,
+fonts/webfonts/JetBrainsMono-Bold.woff2 and OFL.txt, place them here, then
+update Release tag, SHA-256 and Size in this file. Verify each new SHA matches
+the computed hash of the new file. /fonts/** is served with immutable caching,
+so a changed file needs a changed filename (and matching url() in
+css/oidf-tokens.css).

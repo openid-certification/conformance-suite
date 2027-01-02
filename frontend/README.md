@@ -108,9 +108,9 @@ The OIDF design system ships as two token files served from
 **Typography:** self-hosted Inter (variable woff2, weight axis
 100..900) declared by an `@font-face` block inlined at the top of
 `oidf-tokens.css` — the `system-ui` chain in `--font-sans` only
-renders during the brief swap window before Inter loads. JetBrains
-Mono via Google Fonts CDN for code/JWT/JSON pages (`log-detail`,
-`schedule-test`, `tokens`, `upload`).
+renders during the brief swap window before Inter loads. Self-hosted
+JetBrains Mono (static woff2, weights 400 and 700) for code/JWT/JSON,
+declared by two further `@font-face` blocks in the same file.
 
 **`cts-*` consumption rule:** components reach for tokens through
 scoped `<style>` blocks in their render method. No hard-coded hex,

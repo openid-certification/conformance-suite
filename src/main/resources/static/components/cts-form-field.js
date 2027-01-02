@@ -72,8 +72,8 @@ import { isMultiLineConfigField } from "../lib/config-field-types.js";
  * which needs no auto-sizing feature to work reliably everywhere.
  *
  * The very first `autoGrowTextarea()` call (on mount, before user input)
- * can under-measure: `--font-mono` (JetBrains Mono) loads asynchronously
- * from Google Fonts, so `scrollHeight` may be read against a narrower
+ * can under-measure: `--font-mono` (JetBrains Mono) is a webfont that loads
+ * asynchronously, so `scrollHeight` may be read against a narrower
  * fallback font's metrics and never re-measured until the user types. Each
  * instance's `connectedCallback` calls `regrowOnceFontsSettle(this)`, which
  * re-grows its textarea once `document.fonts.ready` resolves, so a
@@ -138,8 +138,8 @@ function autoGrowTextarea(el) {
 /**
  * Re-grow `host`'s textarea (if it renders one) once web fonts have
  * settled, in addition to whatever grow already ran at call time.
- * Follow-up: `--font-mono` (JetBrains Mono) is a Google Fonts webfont,
- * loaded asynchronously. The very first `autoGrowTextarea()` call — on
+ * `--font-mono` (JetBrains Mono) is a webfont, loaded asynchronously. The
+ * very first `autoGrowTextarea()` call — on
  * initial mount, before the webfont has necessarily finished loading —
  * measures `scrollHeight` against whichever FALLBACK font is rendering at
  * that instant (`ui-monospace` / "SF Mono" on macOS Safari), which can
