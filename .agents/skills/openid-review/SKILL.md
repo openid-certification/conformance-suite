@@ -61,6 +61,7 @@ Concentrate on findings related to changes made on the branch — flag pre-exist
   Report the result of this check in the review even when it finds nothing, naming the counterpart files you read
 
 ### Frontend Changes
+- Before reviewing changed frontend files, read all applicable nested guidance listed under Workflow Rules in the root `AGENTS.md`: `frontend/AGENTS.md`, `src/main/resources/static/AGENTS.md`, and `src/main/resources/static/components/AGENTS.md` as appropriate. Do not rely on automatic loading from a root-launched session.
 - Frontend changes must follow `frontend/README.md`: `npm run test:ci` for JS/component changes, targeted Playwright E2E for changed static pages under `src/main/resources/static/`, and `test-storybook` when components, stories, play functions, or a11y-relevant behavior change.
 - For UI-visible changes, verify the affected surface in a browser before reporting no findings: run the relevant Playwright spec for changed static pages (`cd frontend && npx playwright test e2e/<page>.spec.js`), run `npm run test-storybook` for changed `cts-*` components/stories, or open Storybook/the page manually when no automated spec covers the path. Flag missing coverage or observed regressions in keyboard/focus behavior, responsive layout, accessibility names/roles, loading/error/empty states, and text overflow/overlap.
 - New or changed frontend API consumption must update the matching mocked fixtures in `frontend/e2e/fixtures/` and route helpers/specs; unmocked API calls or fixture shapes that do not match the backend are findings.

@@ -42,11 +42,14 @@ PAR and FAPI tests
 `AGENTS.md` is the canonical project guidance for both Codex and Claude Code.
 Use Claude Code 2.1.281 or later with native AGENTS.md support enabled. The
 repository does not maintain `CLAUDE.md` import shims. In Claude's `/config`,
-use the default Project instructions mode (`claude-md-or-agents-md`) or
-`claude-md-and-agents-md` if you keep a personal `CLAUDE.local.md` or
-`CLAUDE.md` (including `.claude/CLAUDE.md`) in the working directory or an
-ancestor. Check `/memory` to confirm the applicable AGENTS.md files loaded;
-nested files may load only when the agent opens files in those directories.
+use the default Project instructions mode (`claude-md-or-agents-md`) when
+no CLAUDE instructions are present. For personal repository instructions, use
+`CLAUDE.local.md` (ignored by Git); ordinary `CLAUDE.md` files remain trackable.
+A `CLAUDE.local.md`, `CLAUDE.md`, or `.claude/CLAUDE.md` in the working
+directory or an ancestor suppresses native AGENTS.md loading in the default
+mode. In that case select `claude-md-and-agents-md`. Check `/memory` to confirm
+the applicable AGENTS.md files loaded; nested files may load only when the
+agent opens files in those directories.
 
 Codex reads AGENTS.md from the repository root down to its working directory
 at startup. The root file itself exceeds the default 32 KiB instruction
@@ -63,7 +66,7 @@ start a fresh session in the repository root:
 - Codex: list skills with `/skills` and invoke `$openid-review origin/master`.
 - Claude Code: invoke `/openid-review origin/master`.
 
-Before editing frontend files, explicitly read the applicable nested guidance
+Before editing or reviewing frontend files, explicitly read the applicable nested guidance
 listed under Workflow Rules in the root AGENTS.md, even when starting at the
 repository root. In nested working directories, verify that the root and local
 guidance are loaded and the review skill is available exactly once. Use a
@@ -75,6 +78,8 @@ appropriate OS permissions, or a WSL checkout). If the link is a plain text
 file instead of a directory link, Claude will not discover the shared skill.
 
 Keep Claude-specific plugins in `.claude/settings.json` and Codex-specific
-settings in `.codex/config.toml`; they are not interchangeable. Use each
-agent's own local configuration for personal settings. Other coding agents
-are not yet verified against this repository's layout.
+settings in `.codex/config.toml`; they are not interchangeable. The shared
+`openid-review` workflow does not require the Claude plugin declarations.
+Use `/plugin` to verify installation and enable only the plugins needed for
+your workflow. Keep personal settings in the agent's own local configuration.
+Other coding agents are not yet verified against this repository's layout.

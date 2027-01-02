@@ -25,9 +25,8 @@ not usable without a bundler:
 
 `dist/chart.umd.js` has neither problem: it is a single minified file
 (~204 KB) with `@kurkle/color` bundled directly into it — no `import` or
-`require` of anything external. That makes it a drop-in `<script>`-tag
-dependency, consistent with how every other vendored library in this tree is
-loaded.
+`require` of anything external. That makes this Chart.js UMD bundle a
+drop-in `<script>`-tag dependency without resolving bare imports.
 
 ## How it loads
 

@@ -12,11 +12,10 @@
 # imports `./chunks/helpers.dataset.js`, which in turn imports the bare
 # specifier `@kurkle/color` -- unresolvable without a bundler or import map.
 #
-# Why vendor at all: the conformance suite has no bundler; AGENTS.md "Key
-# Dependencies" pins the policy that vendored deps live under
-# src/main/resources/static/vendor/ and are loaded via plain <script> tags
-# at runtime. `<cts-chart>` lazily injects
-# <script src="/vendor/chart.js/chart.umd.js"> and reads `window.Chart`.
+# Why use this vendored UMD build: Chart.js is self-contained and
+# exposes `window.Chart`. `<cts-chart>` lazily injects
+# <script src="/vendor/chart.js/chart.umd.js"> and reads that global;
+# unlike the ESM build, it needs no bare-module resolution.
 #
 # Pin is by version + tarball SHA-256. To bump:
 #   1. Update CHARTJS_VERSION to the new version on npm.

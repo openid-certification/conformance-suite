@@ -18,7 +18,7 @@ A published grouping of test modules for a protocol profile, implementation role
 
 After making code changes, always run the project build and tests before committing. If tests fail, fix them before presenting the result as complete.
 
-Before editing frontend code, explicitly read the applicable nested guidance; do not assume an agent started at the repository root has loaded it:
+Before editing or reviewing frontend code, explicitly read the applicable nested guidance; do not assume an agent started at the repository root has loaded it:
 - `frontend/AGENTS.md` for frontend changes (Playwright E2E specs, lint/format/unit/Storybook gates), including changes to the static UI.
 - `src/main/resources/static/AGENTS.md` additionally for files under `src/main/resources/static/` (icons, badges and page conventions).
 - `src/main/resources/static/components/AGENTS.md` additionally for files under `src/main/resources/static/components/` (`cts-*` component authoring).
@@ -493,7 +493,7 @@ Unit tests are for Conditions (and pure utility classes). Test-module control fl
 
 ## Frontend
 
-Follow the applicable nested guidance listed under Workflow Rules before editing frontend files. The command reference is `frontend/README.md`.
+Follow the applicable nested guidance listed under Workflow Rules before editing or reviewing frontend files. The command reference is `frontend/README.md`.
 
 ## Key Dependencies
 
