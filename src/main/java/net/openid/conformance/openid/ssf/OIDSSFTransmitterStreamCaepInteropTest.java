@@ -107,8 +107,9 @@ import static net.openid.conformance.openid.ssf.SsfEvents.SSF_STREAM_UPDATED_EVE
 		These events must be triggered on the transmitter side (e.g. via the transmitter's
 		admin UI) and may be delivered in any order. Each received CAEP event is validated
 		against the CAEP 1.0 Final specification. For PUSH delivery, events are received on
-		the exposed push endpoint; for POLL delivery, events are retrieved and acknowledged
-		via consecutive poll requests.
+		the exposed push endpoint; once all expected event types have arrived, further events
+		are validated until none has arrived for 10 seconds, and then the stream is deleted.
+		For POLL delivery, events are retrieved and acknowledged via consecutive poll requests.
 		""",
 	profile = "OIDSSF",
 	configurationFields = {
@@ -130,6 +131,12 @@ public class OIDSSFTransmitterStreamCaepInteropTest extends AbstractOIDSSFTransm
 	protected static final int VERIFICATION_POLL_MAX_ATTEMPTS = 12;
 
 	protected static final int VERIFICATION_POLL_INTERVAL_SECONDS = 5;
+
+	/** How long no push may arrive before the transmitter's event queue is considered drained. */
+	protected static final int PUSH_QUIET_PERIOD_SECONDS = 10;
+
+	/** Upper bound on draining, for a transmitter that keeps generating events. */
+	protected static final int PUSH_DRAIN_MAX_SECONDS = 60;
 
 	volatile boolean streamDeletedSuccessfully = false;
 
@@ -323,6 +330,29 @@ public class OIDSSFTransmitterStreamCaepInteropTest extends AbstractOIDSSFTransm
 			callAndContinueOnFailure(new OIDSSFEnsureAllCaepInteropEventsReceived(expectedCaepEventTypes, receivedEventTypes),
 				Condition.ConditionResult.FAILURE, "CAEPIOP-3");
 		});
+
+		receiveRemainingPushedEvents(receivedEventTypes);
+	}
+
+	/**
+	 * Validates the events the transmitter still has queued once every expected event type has
+	 * arrived, so that the stream is not deleted while deliveries are in progress. Returns when
+	 * no push arrived for {@link #PUSH_QUIET_PERIOD_SECONDS}, or after
+	 * {@link #PUSH_DRAIN_MAX_SECONDS}.
+	 */
+	protected void receiveRemainingPushedEvents(Set<String> receivedEventTypes) {
+		eventLog.log(getName(), "All expected CAEP event types received. Validating any further events until none has arrived for "
+			+ PUSH_QUIET_PERIOD_SECONDS + "s, before deleting the stream.");
+		Instant deadline = Instant.now().plusSeconds(PUSH_DRAIN_MAX_SECONDS);
+		while (Instant.now().isBefore(deadline)) {
+			if (lookupNextPushRequest(PUSH_QUIET_PERIOD_SECONDS) == null) {
+				return;
+			}
+			callAndStopOnFailure(OIDSSFExtractVerificationEventFromPushRequest.class, "OIDSSF-8.1.4.1");
+			callAndStopOnFailure(OIDSSFParseSecurityEventToken.class, Condition.ConditionResult.FAILURE, "OIDSSF-8.1.4.1");
+			processPushedCaepEvent(receivedEventTypes);
+		}
+		eventLog.log(getName(), "The transmitter is still delivering events after " + PUSH_DRAIN_MAX_SECONDS + "s; deleting the stream now.");
 	}
 
 	/**
